@@ -24,6 +24,15 @@ class AdminAccessTest extends TestCase
         $this->get('/admin/login')->assertOk()->assertSee('images/brand/cil-logo.png');
     }
 
+    public function test_admin_has_dark_mode_and_a_one_click_theme_toggle(): void
+    {
+        $user = User::factory()->withRole(StaffRole::BlogEditor)->create();
+
+        $this->actingAs($user)->get('/admin')->assertOk()
+            ->assertSee('data-theme-toggle', false)
+            ->assertSee('images/brand/cil-logo-dark.png');
+    }
+
     public function test_inactive_staff_and_staff_without_roles_cannot_use_the_panel(): void
     {
         $inactive = User::factory()->inactive()->withRole(StaffRole::BlogEditor)->create();

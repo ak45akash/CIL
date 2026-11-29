@@ -10,6 +10,7 @@ use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -36,6 +37,7 @@ class AdminPanelProvider extends PanelProvider
             // Staff choose light, dark or system in the user menu. The dark logo is generated from the
             // supplied one (wordmark recoloured white) until CIL supplies an official reversed logo.
             ->darkMode()
+            ->renderHook(PanelsRenderHook::GLOBAL_SEARCH_BEFORE, fn () => view('filament.topbar.theme-toggle'))
             ->colors([
                 'primary' => Color::hex('#8B6105'),
                 'gray' => Color::Neutral,
