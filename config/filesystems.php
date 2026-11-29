@@ -33,9 +33,20 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            'serve' => false,
             'throw' => false,
             'report' => false,
+        ],
+
+        // Media library originals, derivatives and previous versions. Private:
+        // files are only ever delivered through MediaController.
+        'media' => [
+            'driver' => env('MEDIA_DISK_DRIVER', 'local'),
+            'root' => env('MEDIA_DISK_ROOT', storage_path('app/media')),
+            'visibility' => 'private',
+            'serve' => false,
+            'throw' => true,
+            'report' => true,
         ],
 
         'public' => [

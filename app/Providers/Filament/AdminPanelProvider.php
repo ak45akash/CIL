@@ -27,6 +27,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            ->viteTheme('resources/css/filament/admin/theme.css')
             ->brandName('CIL India')
             ->brandLogo(asset('images/brand/cil-logo.png'))
             ->brandLogoHeight('2.25rem')

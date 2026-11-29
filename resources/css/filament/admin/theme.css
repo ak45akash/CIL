@@ -1,0 +1,5 @@
+/* Admin theme: Filament's base styles plus utilities used in our custom admin views. */
+@import 'filament-vendor/filament/filament/resources/css/theme.css';
+
+@source '../../../../app/Filament/**/*';
+@source '../../../../resources/views/filament/**/*';

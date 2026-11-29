@@ -2,7 +2,10 @@
 
 namespace App\Providers;
 
+use App\Enums\MediaKind;
+use App\Models\Media\MediaFile;
 use App\Policies\ActivityPolicy;
+use App\Policies\MediaFilePolicy;
 use App\Policies\RolePolicy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
@@ -21,8 +24,14 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Test-only fixture tables (e.g. a stand-in model that references media).
+        if ($this->app->runningUnitTests()) {
+            $this->loadMigrationsFrom(base_path('tests/Fixtures/migrations'));
+        }
+
         Gate::policy(Role::class, RolePolicy::class);
         Gate::policy(Activity::class, ActivityPolicy::class);
+        Gate::policy(MediaFile::class, MediaFilePolicy::class);
 
         // Catch lazy-loading and silently discarded attributes during development.
         Model::preventLazyLoading(! $this->app->isProduction());
@@ -31,6 +40,11 @@ class AppServiceProvider extends ServiceProvider
         if ($this->app->isProduction()) {
             URL::forceHttps();
         }
+
+        // Livewire's temporary upload limit must allow the largest permitted media file.
+        config(['livewire.temporary_file_upload.rules' => [
+            'required', 'file', 'max:'.(int) floor(max(array_map(fn (MediaKind $k) => $k->maxBytes(), MediaKind::cases())) / 1024),
+        ]]);
 
         Password::defaults(fn () => Password::min(12)->letters()->numbers()
             ->when($this->app->isProduction(), fn (Password $rule) => $rule->uncompromised()));
