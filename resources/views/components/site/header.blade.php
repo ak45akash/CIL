@@ -28,7 +28,11 @@
         </nav>
 
         <div class="hidden lg:block">
-            <x-ui.button href="{{ url('/#search') }}" size="sm">Verify a report</x-ui.button>
+            @if (config('cil.search_enabled') || ! app()->isProduction())
+                <x-ui.button href="{{ url('/#search') }}" size="sm">Verify a report</x-ui.button>
+            @else
+                <x-ui.button href="{{ url(config('cil.pages.contact.path')) }}" size="sm">Contact us</x-ui.button>
+            @endif
         </div>
 
         <button type="button" class="-mr-2 inline-flex size-11 items-center justify-center rounded text-ink lg:hidden"
@@ -50,7 +54,9 @@
                     </a>
                 </li>
             @endforeach
-            <li class="pt-3"><x-ui.button href="{{ url('/#search') }}" class="w-full">Verify a report</x-ui.button></li>
+            @if (config('cil.search_enabled') || ! app()->isProduction())
+                <li class="pt-3"><x-ui.button href="{{ url('/#search') }}" class="w-full">Verify a report</x-ui.button></li>
+            @endif
         </ul>
     </nav>
 </header>

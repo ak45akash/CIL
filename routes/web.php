@@ -1,10 +1,18 @@
 <?php
 
 use App\Http\Controllers\BlogController;
+use App\Http\Controllers\ContactController;
+use App\Http\Controllers\PageController;
 use App\Http\Controllers\MediaController;
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'pages.home')->name('home');
+// Fixed website pages, edited in the admin (Website pages).
+foreach (config('cil.pages') as $key => $page) {
+    Route::get($page['path'], [PageController::class, 'show'])->defaults('page', $key)->name($key === 'home' ? 'home' : "pages.{$key}");
+}
+Route::get('/page-preview/{page}', [PageController::class, 'preview'])->middleware(['auth', 'signed'])->name('pages.preview');
+
+Route::post('/contact', [ContactController::class, 'store'])->middleware('throttle:contact')->name('contact.store');
 
 Route::prefix('blog')->name('blog.')->controller(BlogController::class)->group(function () {
     Route::get('/', 'index')->name('index');

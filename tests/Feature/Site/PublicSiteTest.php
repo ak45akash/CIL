@@ -2,12 +2,17 @@
 
 namespace Tests\Feature\Site;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class PublicSiteTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_home_renders_with_brand_and_accessibility_basics(): void
     {
+        $this->seed(\Database\Seeders\SitePagesSeeder::class);
+
         $this->get('/')
             ->assertOk()
             ->assertSee('alt="CIL India"', false)
@@ -17,7 +22,7 @@ class PublicSiteTest extends TestCase
 
     public function test_unapproved_contact_details_are_not_shown(): void
     {
-        config(['cil.contact' => ['email' => null, 'phone' => null, 'address' => null]]);
+        $this->seed(\Database\Seeders\SitePagesSeeder::class);
 
         $this->get('/')->assertOk()->assertDontSee('mailto:');
     }

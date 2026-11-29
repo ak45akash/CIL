@@ -41,6 +41,18 @@ Laravel 13 + Filament 5 + Tailwind 4 + Alpine. Spec: `../CIL_India_Updated_Devel
 - Slug changes on published posts create 301 redirects (`blog_post_slug_redirects`).
 - In Livewire tests pass RichEditor state as a JSON string; nested arrays get set key by key.
 
+## Website pages, settings, contact
+
+- Fixed pages (`config('cil.pages')`: home, about, reports, videography, contact) are `SitePage` rows,
+  created by `SitePagesSeeder` (never overwrites). Content = hero fields + builder `sections`
+  (`App\Support\Pages\PageSections`, one Blade view per type in `components/sections/`).
+- Edits save to `draft`; `SitePageEditor` publishes (pages.publish) or discards. Signed preview route.
+- Starter copy is neutral placeholder text: CIL must supply approved copy before launch.
+- Contact details/social links live in `SiteSettings` (admin: System → Site settings, system.settings).
+- Contact form: honeypot + encrypted timestamp + `throttle:contact`; spam gets a fake success.
+  Enquiries saved always; emailed only if `enquiry_notify_email` is set.
+- `CIL_SEARCH_ENABLED=false` hides search UI in production until the records phase.
+
 ## Access control
 
 - Permission catalogue: `app/Support/Access/Permissions.php`. Roles: `app/Enums/StaffRole.php`.

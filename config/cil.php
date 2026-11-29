@@ -3,6 +3,17 @@
 return [
 
     /*
+    | Fixed website pages (edited in the admin under Website pages).
+    */
+    'pages' => [
+        'home' => ['path' => '/', 'label' => 'Home'],
+        'about' => ['path' => '/about', 'label' => 'About'],
+        'reports' => ['path' => '/reports-and-certifications', 'label' => 'Reports & Certifications'],
+        'videography' => ['path' => '/videography', 'label' => 'Videography'],
+        'contact' => ['path' => '/contact', 'label' => 'Contact'],
+    ],
+
+    /*
     | Main public navigation. Paths are placeholders until the public pages
     | and legacy QR routes are confirmed (see project plan).
     */
@@ -15,15 +26,8 @@ return [
         ['label' => 'Contact', 'path' => '/contact'],
     ],
 
-    /*
-    | Contact details shown in the footer. Leave null until CIL approves them;
-    | unapproved values are never displayed.
-    */
-    'contact' => [
-        'email' => env('CIL_CONTACT_EMAIL'),
-        'phone' => env('CIL_CONTACT_PHONE'),
-        'address' => env('CIL_CONTACT_ADDRESS'),
-    ],
+    // Public certificate/video search. Off until the records phase is live.
+    'search_enabled' => (bool) env('CIL_SEARCH_ENABLED', false),
 
     'tagline' => 'Leading Authority in Diamonds, Gemstones & Jewellery Identification and Visualisation',
 

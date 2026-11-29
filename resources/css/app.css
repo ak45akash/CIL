@@ -3,6 +3,7 @@
 @source '../views/**/*.blade.php';
 @source '../../app/**/*.php';
 @source '../../storage/framework/views/*.php';
+@source inline('lg:grid-cols-{1,2,3,4}');
 
 /*
  * CIL India design tokens — black, gold and white, from the supplied logo.

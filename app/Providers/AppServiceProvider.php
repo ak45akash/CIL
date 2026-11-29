@@ -7,13 +7,20 @@ use App\Models\Blog\BlogCategory;
 use App\Models\Blog\BlogPost;
 use App\Models\Blog\BlogTag;
 use App\Models\Media\MediaFile;
+use App\Models\Site\Enquiry;
+use App\Models\Site\SitePage;
 use App\Policies\ActivityPolicy;
 use App\Policies\BlogPostPolicy;
 use App\Policies\BlogTaxonomyPolicy;
+use App\Policies\EnquiryPolicy;
 use App\Policies\MediaFilePolicy;
+use App\Policies\SitePagePolicy;
 use App\Policies\RolePolicy;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -40,6 +47,14 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(BlogPost::class, BlogPostPolicy::class);
         Gate::policy(BlogCategory::class, BlogTaxonomyPolicy::class);
         Gate::policy(BlogTag::class, BlogTaxonomyPolicy::class);
+        Gate::policy(SitePage::class, SitePagePolicy::class);
+        Gate::policy(Enquiry::class, EnquiryPolicy::class);
+
+        // Contact form: a few messages per visitor, plus a global ceiling against floods.
+        RateLimiter::for('contact', fn (Request $request) => [
+            Limit::perMinutes(10, 5)->by('contact:'.$request->ip()),
+            Limit::perHour(200)->by('contact:global'),
+        ]);
 
         // Catch lazy-loading and silently discarded attributes during development.
         Model::preventLazyLoading(! $this->app->isProduction());
