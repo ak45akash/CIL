@@ -8,6 +8,7 @@ use App\Exceptions\CertificateCodeException;
 use App\Filament\Resources\Certificates\CertificateResource;
 use App\Models\Certificates\Certificate;
 use App\Support\Certificates\CertificateCode;
+use App\Support\Records\RecordLookup;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -57,6 +58,12 @@ class EditCertificate extends EditRecord
         $manager = app(CertificateManager::class);
 
         return [
+            Action::make('viewPublic')
+                ->label('View public page')
+                ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
+                ->color('gray')
+                ->url(fn (Certificate $record) => RecordLookup::certificateUrl($record), shouldOpenInNewTab: true)
+                ->visible(fn (Certificate $record) => $record->isPubliclyVisible() && RecordLookup::isLive()),
             Action::make('publish')
                 ->label('Publish')
                 ->icon(Heroicon::OutlinedCheckBadge)

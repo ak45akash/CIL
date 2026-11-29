@@ -14,6 +14,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Staff sign in through the Filament panel; there is no public account area.
         $middleware->redirectGuestsTo('/admin/login');
+        // Global (runs before routing) so old addresses that match no route can still redirect.
+        $middleware->append(\App\Http\Middleware\RedirectLegacyLinks::class);
+        $middleware->alias(['records.live' => \App\Http\Middleware\EnsureRecordsAreLive::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

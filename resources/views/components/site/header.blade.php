@@ -28,8 +28,8 @@
         </nav>
 
         <div class="hidden lg:block">
-            @if (config('cil.search_enabled') || ! app()->isProduction())
-                <x-ui.button href="{{ url('/#search') }}" size="sm">Verify a report</x-ui.button>
+            @if (\App\Support\Records\RecordLookup::isLive())
+                <x-ui.button href="{{ route('records.search') }}" size="sm">Verify a report</x-ui.button>
             @else
                 <x-ui.button href="{{ url(config('cil.pages.contact.path')) }}" size="sm">Contact us</x-ui.button>
             @endif
@@ -54,8 +54,8 @@
                     </a>
                 </li>
             @endforeach
-            @if (config('cil.search_enabled') || ! app()->isProduction())
-                <li class="pt-3"><x-ui.button href="{{ url('/#search') }}" class="w-full">Verify a report</x-ui.button></li>
+            @if (\App\Support\Records\RecordLookup::isLive())
+                <li class="pt-3"><x-ui.button href="{{ route('records.search') }}" class="w-full">Verify a report</x-ui.button></li>
             @endif
         </ul>
     </nav>

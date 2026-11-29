@@ -29,8 +29,28 @@ return [
     // robots.txt: null = allow crawlers only in production; true/false to override.
     'allow_indexing' => env('CIL_ALLOW_INDEXING') === null ? null : filter_var(env('CIL_ALLOW_INDEXING'), FILTER_VALIDATE_BOOL),
 
-    // Public certificate/video search. Off until the records phase is live.
+    // Public certificate/video search and result pages. In production they stay off (404) until
+    // this is true; outside production they are always on so staff can test them.
     'search_enabled' => (bool) env('CIL_SEARCH_ENABLED', false),
+
+    'records' => [
+        // Public addresses: /verify, /certificate/{code}, /video/{code}. Printed QR codes will point
+        // at these, so do not change them after launch (add legacy_links redirects instead).
+        'search_path' => 'verify',
+        'certificate_path' => 'certificate',
+        'video_path' => 'video',
+
+        // Result pages are noindex unless CIL decides search engines should list them.
+        'index_result_pages' => (bool) env('CIL_INDEX_RESULT_PAGES', false),
+
+        /*
+        | Old WordPress QR links, redirected (301) to the new result pages. Fill in once CIL sends
+        | sample QR links. Each pattern is matched against the path + query string and must
+        | capture the code as (?<code>…). type: certificate | video | any.
+        |   ['pattern' => '#^/verification/\?id=(?<code>\d{10})$#', 'type' => 'certificate'],
+        */
+        'legacy_links' => [],
+    ],
 
     'tagline' => 'Leading Authority in Diamonds, Gemstones & Jewellery Identification and Visualisation',
 

@@ -67,7 +67,6 @@ Laravel 13 + Filament 5 + Tailwind 4 + Alpine. Spec: `../CIL_India_Updated_Devel
   media file name or media UUID; error CSV download; `import_runs` keeps history.
 - Filament closures: parameters are injected BY NAME. Use `$query` (not `$q`) in table filter /
   modifyQueryUsing closures, or Filament passes an empty Builder.
-- Public certificate result page is NOT built yet: waiting for the legacy QR URL format.
 
 ## Videography
 
@@ -81,7 +80,19 @@ Laravel 13 + Filament 5 + Tailwind 4 + Alpine. Spec: `../CIL_India_Updated_Devel
 - Shared CSV import screen: `App\Filament\Concerns\RunsCsvImports` + `filament.imports.page`.
 - Never use `Eloquent\Collection::except()` for array keys (it filters by primary key).
   `php artisan media:resync-usages` rebuilds media usage rows.
-- Public video result page NOT built yet (same QR/URL question as certificates).
+
+## Public search and result pages
+
+- `/verify?code=`, `/certificate/{code}`, `/video/{code}` (paths in `config('cil.records')`); `RecordController`.
+- `App\Support\Records\RecordLookup` is the only lookup (reuse it for the API): published + not trashed only,
+  certificate aliases 301 to the current code, a code found in both modules shows a choice page.
+- Unknown / draft / archived / deleted all give the same "No matching public record found".
+- Report, item image, video and poster files are served via record routes (`/certificate/{code}/report` etc.),
+  so they stay private in the media library. `report_public` controls the report link.
+- `RecordLookup::isLive()`: production 404s until `CIL_SEARCH_ENABLED=true`; always on elsewhere.
+- Result pages are noindex unless `CIL_INDEX_RESULT_PAGES=true`. Throttles: `records` 30/min, `record-files` 600/min.
+- Old QR links: add regex rules to `cil.records.legacy_links` (global `RedirectLegacyLinks` middleware) once CIL
+  sends samples; the new public URLs must not change after launch.
 
 ## Dashboard, health, SEO
 

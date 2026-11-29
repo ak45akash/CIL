@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Support\Records;
+
+use App\Models\Certificates\Certificate;
+use App\Models\Videography\VideographyItem;
+use App\Support\Videography\VideoCode;
+
+/**
+ * Finds published certificates and videos by their public code. Used by the website
+ * (search box, result pages, legacy QR redirects) and later by the API. Certificates and
+ * videos stay separate: a code is looked up in both, and if both match the visitor chooses.
+ */
+final class RecordLookup
+{
+    public const MAX_LENGTH = 64;
+
+    /** Search and result pages are public in production only once CIL_SEARCH_ENABLED is set. */
+    public static function isLive(): bool
+    {
+        return (bool) config('cil.search_enabled') || ! app()->isProduction();
+    }
+
+    /**
+     * Tidy what a visitor typed: trim, drop spaces, upper-case, and remove separators
+     * from all-digit codes ("2026 0822 19" or "2026-08-22-19" → "2026082219").
+     */
+    public static function normalise(?string $input): string
+    {
+        $code = strtoupper(preg_replace('/\s+/u', '', (string) $input));
+
+        if (preg_match('/^[\d\-.\/]+$/', $code)) {
+            $code = preg_replace('/\D/', '', $code);
+        }
+
+        return mb_substr($code, 0, self::MAX_LENGTH + 1);
+    }
+
+    public static function isPlausible(string $code): bool
+    {
+        return $code !== '' && mb_strlen($code) <= self::MAX_LENGTH && preg_match('/^[A-Z0-9\-]+$/', $code) === 1;
+    }
+
+    /** @return list<RecordMatch> */
+    public function find(?string $input): array
+    {
+        $code = self::normalise($input);
+        if (! self::isPlausible($code)) {
+            return [];
+        }
+
+        return array_values(array_filter([
+            ($c = $this->certificate($code)) ? RecordMatch::certificate($c) : null,
+            ($v = $this->video($code)) ? RecordMatch::video($v) : null,
+        ]));
+    }
+
+    /** A published certificate by its current code or an old alias. */
+    public function certificate(string $code): ?Certificate
+    {
+        $code = self::normalise($code);
+        if (! self::isPlausible($code)) {
+            return null;
+        }
+
+        $certificate = Certificate::findByCodeOrAlias($code);
+
+        return $certificate?->isPubliclyVisible() ? $certificate : null;
+    }
+
+    public function video(string $code): ?VideographyItem
+    {
+        $code = VideoCode::normalise(self::normalise($code));
+        if (! self::isPlausible($code)) {
+            return null;
+        }
+
+        $item = VideographyItem::where('video_code', $code)->first();
+
+        return $item?->isPubliclyVisible() ? $item : null;
+    }
+
+    public static function searchUrl(?string $code = null): string
+    {
+        return route('records.search', $code === null ? [] : ['code' => $code]);
+    }
+
+    public static function certificateUrl(Certificate $certificate): string
+    {
+        return route('records.certificate', $certificate->code);
+    }
+
+    public static function videoUrl(VideographyItem $item): string
+    {
+        return route('records.video', $item->video_code);
+    }
+}

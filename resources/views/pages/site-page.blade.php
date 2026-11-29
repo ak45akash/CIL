@@ -40,8 +40,8 @@
                     <h1 class="mt-6 text-4xl leading-[1.1] text-paper sm:text-6xl">{{ $page->hero_title ?: $page->title }}</h1>
                     @if ($page->hero_intro)<p class="mt-6 max-w-xl text-lg leading-relaxed text-muted-on-dark">{{ $page->hero_intro }}</p>@endif
                     <div class="mt-10 flex flex-wrap gap-3">
-                        @if (config('cil.search_enabled') || ! app()->isProduction())
-                            <x-ui.button href="#search" size="lg">Verify a report</x-ui.button>
+                        @if (\App\Support\Records\RecordLookup::isLive())
+                            <x-ui.button :href="route('records.search')" size="lg">Verify a report</x-ui.button>
                         @endif
                         <x-ui.button :href="url(config('cil.pages.contact.path'))" variant="inverse" size="lg">Contact us</x-ui.button>
                     </div>

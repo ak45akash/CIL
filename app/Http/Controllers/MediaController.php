@@ -4,9 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Media\MediaFile;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
+use App\Support\Media\MediaResponder;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
-use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -58,36 +57,6 @@ class MediaController extends Controller
 
     private function send(MediaFile $file, string $variant, bool $inline): BinaryFileResponse|StreamedResponse
     {
-        if ($variant === 'original') {
-            [$disk, $path, $mime, $etag] = [$file->disk, $file->path, $file->mime_type, $file->sha256];
-        } else {
-            $derivative = $file->derivative($variant);
-            abort_if($derivative === null, 404);
-            [$disk, $path, $mime, $etag] = [$derivative->disk, $derivative->path, $derivative->mime_type, $derivative->sha256];
-        }
-
-        $storage = Storage::disk($disk);
-        abort_unless($storage->exists($path), 404);
-
-        $disposition = $inline ? ResponseHeaderBag::DISPOSITION_INLINE : ResponseHeaderBag::DISPOSITION_ATTACHMENT;
-        $name = $file->downloadName($variant);
-        $headers = [
-            'Content-Type' => $mime,
-            'X-Content-Type-Options' => 'nosniff',
-            // Uploaded files can never run scripts in the site's origin.
-            'Content-Security-Policy' => "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
-        ];
-
-        if (config("filesystems.disks.{$disk}.driver") === 'local') {
-            $response = response()->file($storage->path($path), $headers);
-            $response->setContentDisposition($disposition, $name, \Illuminate\Support\Str::ascii($name));
-        } else {
-            $response = $storage->response($path, $name, $headers, $disposition);
-        }
-
-        $response->setEtag($etag);
-        $response->isNotModified(request());
-
-        return $response;
+        return app(MediaResponder::class)->send($file, $variant, $inline);
     }
 }

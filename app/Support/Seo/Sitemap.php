@@ -2,6 +2,7 @@
 
 namespace App\Support\Seo;
 
+use App\Support\Records\RecordLookup;
 use App\Models\Blog\BlogCategory;
 use App\Models\Blog\BlogPost;
 use App\Models\Site\SitePage;
@@ -28,7 +29,10 @@ class Sitemap
         $categories = BlogCategory::whereHas('posts', fn ($q) => $q->visible())->get()
             ->map(fn (BlogCategory $c) => ['loc' => route('blog.category', $c), 'lastmod' => null]);
 
-        return $pages->concat($blog)->concat($posts)->concat($categories)->values();
+        // The search page is listed; individual result pages are not (noindex by default).
+        $search = RecordLookup::isLive() ? collect([['loc' => route('records.search'), 'lastmod' => null]]) : collect();
+
+        return $pages->concat($search)->concat($blog)->concat($posts)->concat($categories)->values();
     }
 
     public function contains(string $url): bool

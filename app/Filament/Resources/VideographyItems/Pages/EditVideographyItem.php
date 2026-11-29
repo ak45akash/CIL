@@ -8,6 +8,7 @@ use App\Exceptions\VideoCodeException;
 use App\Filament\Resources\VideographyItems\Schemas\VideographyItemForm;
 use App\Filament\Resources\VideographyItems\VideographyItemResource;
 use App\Models\Videography\VideographyItem;
+use App\Support\Records\RecordLookup;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -58,6 +59,12 @@ class EditVideographyItem extends EditRecord
         $manager = app(VideographyManager::class);
 
         return [
+            Action::make('viewPublic')
+                ->label('View public page')
+                ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
+                ->color('gray')
+                ->url(fn (VideographyItem $record) => RecordLookup::videoUrl($record), shouldOpenInNewTab: true)
+                ->visible(fn (VideographyItem $record) => $record->isPubliclyVisible() && RecordLookup::isLive()),
             Action::make('publish')
                 ->label('Publish')
                 ->icon(Heroicon::OutlinedCheckBadge)

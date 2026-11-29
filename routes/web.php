@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\ImportDownloadsController;
 use App\Http\Controllers\BlogController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\RecordController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\MediaController;
 use Illuminate\Support\Facades\Route;
@@ -18,6 +19,27 @@ foreach (config('cil.pages') as $key => $page) {
 Route::get('/page-preview/{page}', [PageController::class, 'preview'])->middleware(['auth', 'signed'])->name('pages.preview');
 
 Route::post('/contact', [ContactController::class, 'store'])->middleware('throttle:contact')->name('contact.store');
+
+// Certificate / video search and result pages (printed QR codes point here).
+Route::middleware('records.live')->name('records.')->controller(RecordController::class)->group(function () {
+    $code = '[A-Za-z0-9\-]{1,64}';
+    $certificate = config('cil.records.certificate_path');
+    $video = config('cil.records.video_path');
+
+    Route::middleware('throttle:records')->group(function () use ($code, $certificate, $video) {
+        Route::get(config('cil.records.search_path'), 'search')->name('search');
+        Route::get("{$certificate}/{code}", 'certificate')->where('code', $code)->name('certificate');
+        Route::get("{$video}/{code}", 'video')->where('code', $code)->name('video');
+    });
+
+    // Files of published records (video seeking makes many range requests, so a looser limit).
+    Route::middleware('throttle:record-files')->group(function () use ($code, $certificate, $video) {
+        Route::get("{$certificate}/{code}/report", 'certificateReport')->where('code', $code)->name('certificate.report');
+        Route::get("{$certificate}/{code}/image/{variant}", 'certificateImage')->where(['code' => $code, 'variant' => 'original|w\d+'])->name('certificate.image');
+        Route::get("{$video}/{code}/file", 'videoFile')->where('code', $code)->name('video.file');
+        Route::get("{$video}/{code}/poster", 'videoPoster')->where('code', $code)->name('video.poster');
+    });
+});
 
 Route::prefix('blog')->name('blog.')->controller(BlogController::class)->group(function () {
     Route::get('/', 'index')->name('index');

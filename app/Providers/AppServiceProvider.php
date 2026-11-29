@@ -63,6 +63,12 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(VideographyField::class, VideographyFieldPolicy::class);
 
         // Contact form: a few messages per visitor, plus a global ceiling against floods.
+        // Public search/result pages: generous for people, slows down code guessing.
+        RateLimiter::for('records', fn (Request $request) => [
+            Limit::perMinute(30)->by('records:'.$request->ip()),
+        ]);
+        RateLimiter::for('record-files', fn (Request $request) => Limit::perMinute(600)->by('record-files:'.$request->ip()));
+
         RateLimiter::for('contact', fn (Request $request) => [
             Limit::perMinutes(10, 5)->by('contact:'.$request->ip()),
             Limit::perHour(200)->by('contact:global'),
