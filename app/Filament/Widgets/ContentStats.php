@@ -25,13 +25,21 @@ class ContentStats extends StatsOverviewWidget
     {
         $user = auth()->user();
 
-        return $user !== null && collect(['blog.view', 'media.view', 'pages.view', 'enquiries.view', 'staff.view'])->contains(fn ($p) => $user->can($p));
+        return $user !== null && collect(['certificates.view', 'blog.view', 'media.view', 'pages.view', 'enquiries.view', 'staff.view'])->contains(fn ($p) => $user->can($p));
     }
 
     protected function getStats(): array
     {
         $user = auth()->user();
         $stats = [];
+
+        if ($user->can('certificates.view')) {
+            $published = \App\Models\Certificates\Certificate::published()->count();
+            $drafts = \App\Models\Certificates\Certificate::where('status', 'draft')->count();
+            $stats[] = Stat::make('Published certificates', number_format($published))
+                ->description(number_format($drafts).' draft(s)')
+                ->url(\App\Filament\Resources\Certificates\CertificateResource::getUrl());
+        }
 
         if ($user->can('blog.view')) {
             $published = BlogPost::inState(BlogPostState::Published)->count();

@@ -82,6 +82,22 @@ class MediaDeliveryTest extends MediaTestCase
         $this->get("/admin/media/{$uploaded->uuid}/edit")->assertOk()->assertSee($uploaded->sha256);
     }
 
+    public function test_library_filters_apply(): void
+    {
+        $used = $this->upload($this->png(300, 200));
+        $unused = $this->upload($this->png(300, 201));
+        \Tests\Fixtures\TestArticle::create(['title' => 'Uses one', 'featured_media_id' => $used->id]);
+        $this->actingAs($this->admin);
+
+        Livewire::test(ListMediaFiles::class)
+            ->filterTable('in_use', true)
+            ->assertCanSeeTableRecords([$unused])
+            ->assertCanNotSeeTableRecords([$used])
+            ->resetTableFilters()
+            ->filterTable('uploaded', ['from' => now()->addDay()->toDateString()])
+            ->assertCanNotSeeTableRecords([$used, $unused]);
+    }
+
     public function test_staff_without_media_permission_cannot_open_the_library(): void
     {
         $user = $this->staff(StaffRole::Auditor);

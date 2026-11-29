@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\ImportDownloadsController;
 use App\Http\Controllers\BlogController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\PageController;
@@ -44,6 +45,13 @@ Route::middleware(['auth', 'throttle:60,1'])->group(function () {
     Route::get('/staff-media/{media}/download', [MediaController::class, 'download'])
         ->whereUuid('media')
         ->name('media.download');
+});
+
+// Staff-only CSV downloads (templates and import error reports).
+Route::middleware(['auth', 'throttle:30,1'])->prefix('admin-downloads')->name('admin.')->group(function () {
+    Route::get('/certificates/template.csv', [ImportDownloadsController::class, 'certificateTemplate'])->name('certificates.template');
+    Route::get('/certificates/field-guide.csv', [ImportDownloadsController::class, 'certificateGuide'])->name('certificates.guide');
+    Route::get('/imports/{run}/errors.csv', [ImportDownloadsController::class, 'errors'])->whereNumber('run')->name('imports.errors');
 });
 
 // Component style guide: local/staging only, never in production.

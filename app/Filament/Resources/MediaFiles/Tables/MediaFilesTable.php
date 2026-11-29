@@ -44,10 +44,10 @@ class MediaFilesTable
                     ->options(fn () => User::withTrashed()->whereIn('id', MediaFile::withTrashed()->select('uploaded_by'))->orderBy('name')->pluck('name', 'id')),
                 Filter::make('uploaded')
                     ->schema([DatePicker::make('from')->label('Uploaded from'), DatePicker::make('until')->label('Uploaded until')])
-                    ->query(fn (Builder $q, array $data) => $q
+                    ->query(fn (Builder $query, array $data) => $query
                         ->when($data['from'] ?? null, fn ($q, $d) => $q->whereDate('created_at', '>=', $d))
                         ->when($data['until'] ?? null, fn ($q, $d) => $q->whereDate('created_at', '<=', $d))),
-                Filter::make('in_use')->label('Not used anywhere')->toggle()->query(fn (Builder $q) => $q->doesntHave('usages')),
+                Filter::make('in_use')->label('Not used anywhere')->toggle()->query(fn (Builder $query) => $query->doesntHave('usages')),
                 TrashedFilter::make()->label('Trash'),
             ])
             ->recordActions([

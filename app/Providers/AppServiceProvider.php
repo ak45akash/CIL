@@ -6,12 +6,16 @@ use App\Enums\MediaKind;
 use App\Models\Blog\BlogCategory;
 use App\Models\Blog\BlogPost;
 use App\Models\Blog\BlogTag;
+use App\Models\Certificates\Certificate;
+use App\Models\Certificates\CertificateField;
 use App\Models\Media\MediaFile;
 use App\Models\Site\Enquiry;
 use App\Models\Site\SitePage;
 use App\Policies\ActivityPolicy;
 use App\Policies\BlogPostPolicy;
 use App\Policies\BlogTaxonomyPolicy;
+use App\Policies\CertificateFieldPolicy;
+use App\Policies\CertificatePolicy;
 use App\Policies\EnquiryPolicy;
 use App\Policies\MediaFilePolicy;
 use App\Policies\SitePagePolicy;
@@ -49,6 +53,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(BlogTag::class, BlogTaxonomyPolicy::class);
         Gate::policy(SitePage::class, SitePagePolicy::class);
         Gate::policy(Enquiry::class, EnquiryPolicy::class);
+        Gate::policy(Certificate::class, CertificatePolicy::class);
+        Gate::policy(CertificateField::class, CertificateFieldPolicy::class);
 
         // Contact form: a few messages per visitor, plus a global ceiling against floods.
         RateLimiter::for('contact', fn (Request $request) => [

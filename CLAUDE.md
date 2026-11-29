@@ -53,6 +53,22 @@ Laravel 13 + Filament 5 + Tailwind 4 + Alpine. Spec: `../CIL_India_Updated_Devel
   Enquiries saved always; emailed only if `enquiry_notify_email` is set.
 - `CIL_SEARCH_ENABLED=false` hides search UI in production until the records phase.
 
+## Certificates
+
+- Codes `YYYYMMDDNN` via `App\Support\Certificates\CertificateCode`: date validated, daily sequence
+  row locked (`certificate_daily_sequences`), used/alias codes skipped, unique index as final guard.
+  Over 99/day is refused (`config/certificates.php` → `daily_overflow`), pending CIL's decision.
+- All writes via `App\Actions\Certificates\CertificateManager` (create/update/publish/changeCode).
+  Changing a code stores the old one in `certificate_aliases`. No hard deletes (codes never reused).
+- Detail fields are rows in `certificate_fields` (Super Admin edits; `is_public` controls display).
+  Starter list from `CertificateFieldsSeeder` is a placeholder until CIL confirms fields.
+- CSV import (`CertificateImporter`): check → import; rows matched by code or reference; create mode
+  skips existing (idempotent), update mode leaves blank cells unchanged; files referenced by exact
+  media file name or media UUID; error CSV download; `import_runs` keeps history.
+- Filament closures: parameters are injected BY NAME. Use `$query` (not `$q`) in table filter /
+  modifyQueryUsing closures, or Filament passes an empty Builder.
+- Public certificate result page is NOT built yet: waiting for the legacy QR URL format.
+
 ## Dashboard, health, SEO
 
 - Dashboard widgets (`app/Filament/Widgets`) show real counts only, gated per permission; non-lazy.
