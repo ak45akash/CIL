@@ -9,8 +9,8 @@
 
     @if (! $run)
         <x-filament::section heading="1. Prepare your file" collapsible>
-            <ol class="list-decimal space-y-1.5 pl-5 text-sm text-gray-700">
-                <li>Download the <a href="{{ $this->templateUrl() }}" class="font-medium text-primary-600 underline">CSV template</a> (one sample row; delete it before importing) and the <a href="{{ $this->guideUrl() }}" class="text-primary-600 underline">field guide</a>.</li>
+            <ol class="list-decimal space-y-1.5 pl-5 text-sm text-gray-700 dark:text-gray-300">
+                <li>Download the <a href="{{ $this->templateUrl() }}" class="font-medium text-primary-600 dark:text-primary-400 underline">CSV template</a> (one sample row; delete it before importing) and the <a href="{{ $this->guideUrl() }}" class="text-primary-600 dark:text-primary-400 underline">field guide</a>.</li>
                 @foreach ($this->instructions() as $step)
                     <li>{!! $step !!}</li>
                 @endforeach
@@ -34,13 +34,13 @@
                     'Skipped' => $run->skipped_count,
                     'With errors' => $run->failed_count,
                 ] as $label => $count)
-                    <div class="rounded-lg bg-gray-50 p-3 ring-1 ring-gray-950/5">
-                        <p class="text-xs text-gray-500">{{ $label }}</p>
-                        <p class="text-2xl font-semibold text-gray-950">{{ number_format($count) }}</p>
+                    <div class="rounded-lg bg-gray-50 dark:bg-white/5 p-3 ring-1 ring-gray-950/5 dark:ring-white/10">
+                        <p class="text-xs text-gray-500 dark:text-gray-400">{{ $label }}</p>
+                        <p class="text-2xl font-semibold text-gray-950 dark:text-white">{{ number_format($count) }}</p>
                     </div>
                 @endforeach
             </div>
-            <p class="mt-3 text-sm text-gray-600">
+            <p class="mt-3 text-sm text-gray-600 dark:text-gray-400">
                 Mode: {{ $run->mode === 'update' ? 'update existing '.$this->recordNoun().'s' : 'add new only (existing ones skipped)' }}.
                 @if ($run->status === 'previewed' && $run->failed_count)
                     Rows with errors will not be imported. Fix them and import the error file again afterwards.
@@ -66,22 +66,22 @@
         <x-filament::section heading="Row by row">
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-sm">
-                    <thead class="border-b border-gray-200 text-xs uppercase text-gray-500">
+                    <thead class="border-b border-gray-200 dark:border-white/10 text-xs uppercase text-gray-500 dark:text-gray-400">
                         <tr><th class="py-2 pr-4">Row</th><th class="py-2 pr-4">Record</th><th class="py-2 pr-4">Result</th><th class="py-2">Details</th></tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-100">
+                    <tbody class="divide-y divide-gray-100 dark:divide-white/10">
                         @foreach (array_slice($run->row_results ?? [], 0, 500) as $result)
                             <tr>
-                                <td class="py-2 pr-4 tabular-nums text-gray-500">{{ $result['row'] }}</td>
+                                <td class="py-2 pr-4 tabular-nums text-gray-500 dark:text-gray-400">{{ $result['row'] }}</td>
                                 <td class="py-2 pr-4 font-mono">{{ $result['label'] }}</td>
                                 <td class="py-2 pr-4"><x-filament::badge :color="$outcomes[$result['outcome']][1]">{{ $outcomes[$result['outcome']][0] }}</x-filament::badge></td>
-                                <td class="py-2 text-gray-700">{{ implode(' ', $result['messages']) }}</td>
+                                <td class="py-2 text-gray-700 dark:text-gray-300">{{ implode(' ', $result['messages']) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
                 @if (count($run->row_results ?? []) > 500)
-                    <p class="mt-2 text-xs text-gray-500">Showing the first 500 rows. Download the error file for all problems.</p>
+                    <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">Showing the first 500 rows. Download the error file for all problems.</p>
                 @endif
             </div>
         </x-filament::section>
@@ -90,13 +90,13 @@
     @php $history = $this->history(); @endphp
     @if ($history->isNotEmpty())
         <x-filament::section heading="Recent imports" collapsible collapsed>
-            <ul class="divide-y divide-gray-100 text-sm">
+            <ul class="divide-y divide-gray-100 dark:divide-white/10 text-sm">
                 @foreach ($history as $past)
                     <li class="flex flex-wrap items-center justify-between gap-2 py-2">
-                        <span><span class="font-medium text-gray-950">#{{ $past->id }} {{ $past->original_filename }}</span>
-                            <span class="text-gray-500">· {{ $past->user?->name }} · {{ $past->created_at->format('d M Y, H:i') }} · {{ ucfirst($past->status) }}</span></span>
-                        <span class="text-gray-600">{{ $past->created_count }} created, {{ $past->updated_count }} updated, {{ $past->skipped_count }} skipped, {{ $past->failed_count }} failed
-                            @if ($past->failed_count)· <a class="text-primary-600 underline" href="{{ route('admin.imports.errors', $past) }}">errors</a>@endif</span>
+                        <span><span class="font-medium text-gray-950 dark:text-white">#{{ $past->id }} {{ $past->original_filename }}</span>
+                            <span class="text-gray-500 dark:text-gray-400">· {{ $past->user?->name }} · {{ $past->created_at->format('d M Y, H:i') }} · {{ ucfirst($past->status) }}</span></span>
+                        <span class="text-gray-600 dark:text-gray-400">{{ $past->created_count }} created, {{ $past->updated_count }} updated, {{ $past->skipped_count }} skipped, {{ $past->failed_count }} failed
+                            @if ($past->failed_count)· <a class="text-primary-600 dark:text-primary-400 underline" href="{{ route('admin.imports.errors', $past) }}">errors</a>@endif</span>
                     </li>
                 @endforeach
             </ul>

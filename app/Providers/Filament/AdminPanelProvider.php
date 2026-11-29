@@ -30,10 +30,12 @@ class AdminPanelProvider extends PanelProvider
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->brandName('CIL India')
             ->brandLogo(asset('images/brand/cil-logo.png'))
+            ->darkModeBrandLogo(asset('images/brand/cil-logo-dark.png'))
             ->brandLogoHeight('2.25rem')
             ->favicon(asset('favicon.png'))
-            // The supplied logo has a black wordmark on transparency, so the admin stays light.
-            ->darkMode(false)
+            // Staff choose light, dark or system in the user menu. The dark logo is generated from the
+            // supplied one (wordmark recoloured white) until CIL supplies an official reversed logo.
+            ->darkMode()
             ->colors([
                 'primary' => Color::hex('#8B6105'),
                 'gray' => Color::Neutral,
