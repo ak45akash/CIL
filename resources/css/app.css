@@ -103,6 +103,78 @@
     }
 }
 
+/* Rendered blog/page content from the rich editor. */
+@layer components {
+    .article-body {
+        @apply text-[1.0625rem] leading-[1.8] text-charcoal;
+    }
+
+    .article-body > * + * {
+        @apply mt-6;
+    }
+
+    .article-body h2 {
+        @apply mt-14 text-3xl leading-snug;
+    }
+
+    .article-body h3 {
+        @apply mt-10 text-2xl leading-snug;
+    }
+
+    .article-body a {
+        @apply text-gold-deep underline decoration-gold-highlight/60 underline-offset-4 hover:text-ink hover:decoration-gold;
+    }
+
+    .article-body strong {
+        @apply font-semibold text-ink;
+    }
+
+    .article-body ul {
+        @apply list-disc space-y-2 pl-6 marker:text-gold;
+    }
+
+    .article-body ol {
+        @apply list-decimal space-y-2 pl-6 marker:text-gold-deep;
+    }
+
+    .article-body blockquote {
+        @apply border-l-2 border-gold py-1 pl-6 font-display text-xl italic leading-relaxed text-ink;
+    }
+
+    .article-body hr {
+        @apply my-12 border-line;
+    }
+
+    .article-body code {
+        @apply rounded bg-ivory px-1.5 py-0.5 text-[0.9em];
+    }
+
+    .article-body pre {
+        @apply overflow-x-auto rounded-sm bg-charcoal p-4 text-sm text-paper;
+    }
+
+    .article-body table {
+        @apply block w-full overflow-x-auto border-collapse text-sm sm:table;
+    }
+
+    .article-body th,
+    .article-body td {
+        @apply border border-line px-4 py-2.5 text-left align-top;
+    }
+
+    .article-body th {
+        @apply bg-ivory font-semibold text-ink;
+    }
+
+    .article-body tr:nth-child(even) td {
+        @apply bg-ivory/60;
+    }
+
+    .article-body p:empty {
+        @apply hidden;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
         animation-duration: 0.01ms !important;

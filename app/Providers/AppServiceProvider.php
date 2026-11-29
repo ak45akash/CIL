@@ -3,8 +3,13 @@
 namespace App\Providers;
 
 use App\Enums\MediaKind;
+use App\Models\Blog\BlogCategory;
+use App\Models\Blog\BlogPost;
+use App\Models\Blog\BlogTag;
 use App\Models\Media\MediaFile;
 use App\Policies\ActivityPolicy;
+use App\Policies\BlogPostPolicy;
+use App\Policies\BlogTaxonomyPolicy;
 use App\Policies\MediaFilePolicy;
 use App\Policies\RolePolicy;
 use Illuminate\Database\Eloquent\Model;
@@ -32,6 +37,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Role::class, RolePolicy::class);
         Gate::policy(Activity::class, ActivityPolicy::class);
         Gate::policy(MediaFile::class, MediaFilePolicy::class);
+        Gate::policy(BlogPost::class, BlogPostPolicy::class);
+        Gate::policy(BlogCategory::class, BlogTaxonomyPolicy::class);
+        Gate::policy(BlogTag::class, BlogTaxonomyPolicy::class);
 
         // Catch lazy-loading and silently discarded attributes during development.
         Model::preventLazyLoading(! $this->app->isProduction());

@@ -30,6 +30,17 @@ Laravel 13 + Filament 5 + Tailwind 4 + Alpine. Spec: `../CIL_India_Updated_Devel
   `<x-media.image>` / `<x-media.video>`.
 - No video transcoding yet (hosting unconfirmed); FFmpeg is used only for metadata and poster frames.
 
+## Blog
+
+- Body is TipTap JSON (`RichEditor::json()`), rendered by `App\Support\Blog\BlogContent::html()`:
+  Filament's renderer sanitises everything; our custom blocks (`App\Support\RichContent\*Block`)
+  render through escaped Blade and only use public library media.
+- Status is draft | published | archived; "scheduled" = published with a future `published_at`
+  (visible via `BlogPost::visible()`, no cron needed). Status changes go through `BlogPublisher`.
+- Editing a live post needs `blog.publish` as well as `blog.update` (BlogPostPolicy).
+- Slug changes on published posts create 301 redirects (`blog_post_slug_redirects`).
+- In Livewire tests pass RichEditor state as a JSON string; nested arrays get set key by key.
+
 ## Access control
 
 - Permission catalogue: `app/Support/Access/Permissions.php`. Roles: `app/Enums/StaffRole.php`.
