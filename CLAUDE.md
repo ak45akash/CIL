@@ -69,6 +69,20 @@ Laravel 13 + Filament 5 + Tailwind 4 + Alpine. Spec: `../CIL_India_Updated_Devel
   modifyQueryUsing closures, or Filament passes an empty Builder.
 - Public certificate result page is NOT built yet: waiting for the legacy QR URL format.
 
+## Videography
+
+- Mirrors certificates: `VideographyItem`, `VideographyField` (+ per-video `hidden_fields`),
+  `VideographyManager`, `VideographyImporter`, admin under Records → Videography.
+- Public `video_code`: generated `V`+YYYYMMDD+NN (`config/videography.php`) or entered (letters,
+  digits, hyphens; 10-digit codes refused so they never clash with certificate codes). Codes can
+  only change before first publication. `video_id` (CIL's Video ID) is separate and may be "0".
+- Certification ID is just a detail; `matchingCertificate()` links informationally only.
+- Disclaimer: per-video `terms`, else Site settings → `videography_disclaimer` (blank until approved).
+- Shared CSV import screen: `App\Filament\Concerns\RunsCsvImports` + `filament.imports.page`.
+- Never use `Eloquent\Collection::except()` for array keys (it filters by primary key).
+  `php artisan media:resync-usages` rebuilds media usage rows.
+- Public video result page NOT built yet (same QR/URL question as certificates).
+
 ## Dashboard, health, SEO
 
 - Dashboard widgets (`app/Filament/Widgets`) show real counts only, gated per permission; non-lazy.

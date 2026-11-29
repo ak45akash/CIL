@@ -37,11 +37,19 @@ trait TracksMediaUsage
             }
         }
 
-        $existing = $this->mediaUsages()->get()->keyBy(fn (MediaUsage $u) => "{$u->field}:{$u->media_file_id}");
+        // Note: don't use Eloquent\Collection::except() here; it filters by
+        // primary key, not by array key, and would delete every usage row.
+        foreach ($this->mediaUsages()->get() as $usage) {
+            $key = "{$usage->field}:{$usage->media_file_id}";
 
-        $existing->except(array_keys($wanted))->each->delete();
+            if (isset($wanted[$key])) {
+                unset($wanted[$key]); // already recorded
+            } else {
+                $usage->delete(); // no longer referenced
+            }
+        }
 
-        foreach (array_diff_key($wanted, $existing->all()) as $usage) {
+        foreach ($wanted as $usage) {
             $this->mediaUsages()->create($usage);
         }
     }

@@ -62,6 +62,11 @@ class SiteSettingsPage extends Page
                     TextInput::make('enquiry_notify_email')->label('Email new enquiries to')->email()->maxLength(191)
                         ->helperText('Optional. Enquiries are always saved in the admin; this also emails a copy once outgoing mail is configured.'),
                 ]),
+            Section::make('Videography')
+                ->schema([
+                    Textarea::make('videography_disclaimer')->label('Default disclaimer under product videos')->rows(4)->maxLength(2000)
+                        ->helperText('Leave empty until CIL approves the wording. Individual videos can override it.'),
+                ]),
             Section::make('Social media')
                 ->columns(2)
                 ->schema([

@@ -10,9 +10,10 @@
     @if (! $run)
         <x-filament::section heading="1. Prepare your file" collapsible>
             <ol class="list-decimal space-y-1.5 pl-5 text-sm text-gray-700">
-                <li>Download the <a href="{{ route('admin.certificates.template') }}" class="font-medium text-primary-600 underline">CSV template</a> (one sample row; delete it before importing) and the <a href="{{ route('admin.certificates.guide') }}" class="text-primary-600 underline">field guide</a>.</li>
-                <li>Upload the report PDFs first: Certificates → More → <strong>Upload report files</strong>. In the CSV, put each file’s exact name in <code>report_file</code>.</li>
-                <li>Give every row a <code>code</code> (existing codes) or a <code>reference</code> plus <code>issue_date</code> (codes are generated). This makes re-importing safe.</li>
+                <li>Download the <a href="{{ $this->templateUrl() }}" class="font-medium text-primary-600 underline">CSV template</a> (one sample row; delete it before importing) and the <a href="{{ $this->guideUrl() }}" class="text-primary-600 underline">field guide</a>.</li>
+                @foreach ($this->instructions() as $step)
+                    <li>{!! $step !!}</li>
+                @endforeach
                 <li>Nothing is saved until you have checked the file and clicked Import.</li>
             </ol>
         </x-filament::section>
@@ -40,7 +41,7 @@
                 @endforeach
             </div>
             <p class="mt-3 text-sm text-gray-600">
-                Mode: {{ $run->mode === 'update' ? 'update existing certificates' : 'add new only (existing ones skipped)' }}.
+                Mode: {{ $run->mode === 'update' ? 'update existing '.$this->recordNoun().'s' : 'add new only (existing ones skipped)' }}.
                 @if ($run->status === 'previewed' && $run->failed_count)
                     Rows with errors will not be imported. Fix them and import the error file again afterwards.
                 @endif
@@ -56,7 +57,7 @@
                     <x-filament::button tag="a" :href="route('admin.imports.errors', $run)" color="gray" icon="heroicon-o-document-arrow-down">Download rows with errors (CSV)</x-filament::button>
                 @endif
                 @if ($run->status === 'completed')
-                    <x-filament::button tag="a" :href="\App\Filament\Resources\Certificates\CertificateResource::getUrl('index', ['filters' => ['import_run_id' => ['value' => $run->id]]])" color="gray">View imported certificates</x-filament::button>
+                    <x-filament::button tag="a" :href="$this->importedListUrl($run)" color="gray">View imported {{ $this->recordNoun() }}s</x-filament::button>
                 @endif
                 <x-filament::button wire:click="startOver" color="gray" outlined>{{ $run->status === 'completed' ? 'Import another file' : 'Start again' }}</x-filament::button>
             </div>
@@ -66,7 +67,7 @@
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-sm">
                     <thead class="border-b border-gray-200 text-xs uppercase text-gray-500">
-                        <tr><th class="py-2 pr-4">Row</th><th class="py-2 pr-4">Code / reference</th><th class="py-2 pr-4">Result</th><th class="py-2">Details</th></tr>
+                        <tr><th class="py-2 pr-4">Row</th><th class="py-2 pr-4">Record</th><th class="py-2 pr-4">Result</th><th class="py-2">Details</th></tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
                         @foreach (array_slice($run->row_results ?? [], 0, 500) as $result)

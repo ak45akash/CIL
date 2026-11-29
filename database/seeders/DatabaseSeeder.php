@@ -11,6 +11,7 @@ class DatabaseSeeder extends Seeder
         $this->call(RolesAndPermissionsSeeder::class);
         $this->call(SitePagesSeeder::class);
         $this->call(CertificateFieldsSeeder::class);
+        $this->call(VideographyFieldsSeeder::class);
 
         if (app()->environment('local')) {
             $this->call(LocalDemoStaffSeeder::class);

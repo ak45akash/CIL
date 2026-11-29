@@ -21,6 +21,7 @@ class SiteSettings
         'contact_hours' => 'Opening hours',
         'map_url' => 'Map link (Google Maps)',
         'enquiry_notify_email' => 'Send new enquiries to (staff email)',
+        'videography_disclaimer' => 'Default disclaimer shown under product videos',
         'social_instagram' => 'Instagram URL',
         'social_facebook' => 'Facebook URL',
         'social_linkedin' => 'LinkedIn URL',

@@ -12,6 +12,7 @@ use App\Models\Imports\ImportRun;
 use App\Models\Media\MediaFile;
 use App\Models\User;
 use App\Support\Imports\CsvFile;
+use App\Support\Imports\RowException;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;

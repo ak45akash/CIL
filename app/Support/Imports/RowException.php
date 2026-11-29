@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Support\Certificates;
+namespace App\Support\Imports;
 
 use RuntimeException;
 

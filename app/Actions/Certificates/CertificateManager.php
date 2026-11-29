@@ -182,7 +182,8 @@ class CertificateManager
 
         foreach (['reference', 'report_media_id', 'image_media_id', 'report_public', 'internal_notes'] as $key) {
             if (array_key_exists($key, $data)) {
-                $clean[$key] = is_string($data[$key]) ? (trim($data[$key]) ?: null) : $data[$key];
+                $value = is_string($data[$key]) ? trim($data[$key]) : $data[$key];
+                $clean[$key] = ($value === '' || $value === null) ? null : $value; // keep "0"
             }
         }
 

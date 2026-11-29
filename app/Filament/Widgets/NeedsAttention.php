@@ -42,6 +42,10 @@ class NeedsAttention extends Widget
             $items[] = ['label' => "{$drafts} draft certificate(s) not yet published", 'detail' => null, 'url' => \App\Filament\Resources\Certificates\CertificateResource::getUrl(), 'tone' => 'gray'];
         }
 
+        if ($user->can('videography.view') && ($drafts = \App\Models\Videography\VideographyItem::where('status', 'draft')->count())) {
+            $items[] = ['label' => "{$drafts} draft video(s) not yet published", 'detail' => null, 'url' => \App\Filament\Resources\VideographyItems\VideographyItemResource::getUrl(), 'tone' => 'gray'];
+        }
+
         if ($user->can('blog.view')) {
             $drafts = BlogPost::inState(BlogPostState::Draft)->count();
             if ($drafts) {

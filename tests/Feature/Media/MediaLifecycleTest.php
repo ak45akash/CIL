@@ -31,6 +31,18 @@ class MediaLifecycleTest extends MediaTestCase
         $this->assertFalse($b->fresh()->isInUse());
     }
 
+    public function test_usage_survives_repeated_saves(): void
+    {
+        $media = $this->upload($this->png(400, 300));
+        $article = TestArticle::create(['title' => 'Saved often', 'featured_media_id' => $media->id]);
+
+        $article->update(['title' => 'Edited once']);
+        $article->fresh()->update(['title' => 'Edited twice']);
+        $article->fresh()->touch();
+
+        $this->assertSame(1, $media->usages()->count(), 'regression: Eloquent Collection::except() filters by primary key and deleted usages on re-save');
+    }
+
     public function test_media_in_use_cannot_be_trashed(): void
     {
         $media = $this->upload($this->png(400, 300));

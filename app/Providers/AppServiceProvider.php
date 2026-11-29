@@ -9,6 +9,8 @@ use App\Models\Blog\BlogTag;
 use App\Models\Certificates\Certificate;
 use App\Models\Certificates\CertificateField;
 use App\Models\Media\MediaFile;
+use App\Models\Videography\VideographyField;
+use App\Models\Videography\VideographyItem;
 use App\Models\Site\Enquiry;
 use App\Models\Site\SitePage;
 use App\Policies\ActivityPolicy;
@@ -19,6 +21,8 @@ use App\Policies\CertificatePolicy;
 use App\Policies\EnquiryPolicy;
 use App\Policies\MediaFilePolicy;
 use App\Policies\SitePagePolicy;
+use App\Policies\VideographyFieldPolicy;
+use App\Policies\VideographyItemPolicy;
 use App\Policies\RolePolicy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -55,6 +59,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Enquiry::class, EnquiryPolicy::class);
         Gate::policy(Certificate::class, CertificatePolicy::class);
         Gate::policy(CertificateField::class, CertificateFieldPolicy::class);
+        Gate::policy(VideographyItem::class, VideographyItemPolicy::class);
+        Gate::policy(VideographyField::class, VideographyFieldPolicy::class);
 
         // Contact form: a few messages per visitor, plus a global ceiling against floods.
         RateLimiter::for('contact', fn (Request $request) => [

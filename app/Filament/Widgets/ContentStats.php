@@ -25,7 +25,7 @@ class ContentStats extends StatsOverviewWidget
     {
         $user = auth()->user();
 
-        return $user !== null && collect(['certificates.view', 'blog.view', 'media.view', 'pages.view', 'enquiries.view', 'staff.view'])->contains(fn ($p) => $user->can($p));
+        return $user !== null && collect(['certificates.view', 'videography.view', 'blog.view', 'media.view', 'pages.view', 'enquiries.view', 'staff.view'])->contains(fn ($p) => $user->can($p));
     }
 
     protected function getStats(): array
@@ -39,6 +39,14 @@ class ContentStats extends StatsOverviewWidget
             $stats[] = Stat::make('Published certificates', number_format($published))
                 ->description(number_format($drafts).' draft(s)')
                 ->url(\App\Filament\Resources\Certificates\CertificateResource::getUrl());
+        }
+
+        if ($user->can('videography.view')) {
+            $published = \App\Models\Videography\VideographyItem::published()->count();
+            $drafts = \App\Models\Videography\VideographyItem::where('status', 'draft')->count();
+            $stats[] = Stat::make('Published videos', number_format($published))
+                ->description(number_format($drafts).' draft(s)')
+                ->url(\App\Filament\Resources\VideographyItems\VideographyItemResource::getUrl());
         }
 
         if ($user->can('blog.view')) {

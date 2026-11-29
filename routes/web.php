@@ -51,6 +51,8 @@ Route::middleware(['auth', 'throttle:60,1'])->group(function () {
 Route::middleware(['auth', 'throttle:30,1'])->prefix('admin-downloads')->name('admin.')->group(function () {
     Route::get('/certificates/template.csv', [ImportDownloadsController::class, 'certificateTemplate'])->name('certificates.template');
     Route::get('/certificates/field-guide.csv', [ImportDownloadsController::class, 'certificateGuide'])->name('certificates.guide');
+    Route::get('/videography/template.csv', [ImportDownloadsController::class, 'videographyTemplate'])->name('videography.template');
+    Route::get('/videography/field-guide.csv', [ImportDownloadsController::class, 'videographyGuide'])->name('videography.guide');
     Route::get('/imports/{run}/errors.csv', [ImportDownloadsController::class, 'errors'])->whereNumber('run')->name('imports.errors');
 });
 
