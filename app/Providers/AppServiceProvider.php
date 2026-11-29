@@ -69,6 +69,10 @@ class AppServiceProvider extends ServiceProvider
         ]);
         RateLimiter::for('record-files', fn (Request $request) => Limit::perMinute(600)->by('record-files:'.$request->ip()));
 
+        // Public API: same record limit as the website search, more room for blog reads.
+        RateLimiter::for('api', fn (Request $request) => Limit::perMinute(120)->by('api:'.$request->ip()));
+        RateLimiter::for('api-records', fn (Request $request) => Limit::perMinute(30)->by('api-records:'.$request->ip()));
+
         RateLimiter::for('contact', fn (Request $request) => [
             Limit::perMinutes(10, 5)->by('contact:'.$request->ip()),
             Limit::perHour(200)->by('contact:global'),

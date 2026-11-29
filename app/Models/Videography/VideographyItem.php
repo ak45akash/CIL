@@ -78,12 +78,13 @@ class VideographyItem extends Model implements UsesMedia
         return $field->is_public && ! in_array($field->key, $this->hidden_fields ?? [], true);
     }
 
-    /** @return list<array{label: string, value: string}> */
+    /** @return list<array{key: string, label: string, value: string}> */
     public function publicDetails(): array
     {
         return VideographyField::activeFields()
             ->filter(fn (VideographyField $f) => $this->showsField($f))
             ->map(fn (VideographyField $f) => ($v = $this->detail($f->key)) === null ? null : [
+                'key' => $f->key,
                 'label' => $f->label,
                 'value' => $f->unit && is_numeric($v) ? "{$v} {$f->unit}" : $v,
             ])

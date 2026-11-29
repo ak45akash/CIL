@@ -88,13 +88,14 @@ class Certificate extends Model implements UsesMedia
     /**
      * Details visitors may see, in field order, with labels and units.
      *
-     * @return list<array{label: string, value: string}>
+     * @return list<array{key: string, label: string, value: string}>
      */
     public function publicDetails(): array
     {
         return CertificateField::activeFields()
             ->where('is_public', true)
             ->map(fn (CertificateField $f) => ($v = $this->detail($f->key)) === null ? null : [
+                'key' => $f->key,
                 'label' => $f->label,
                 'value' => $f->unit && is_numeric($v) ? "{$v} {$f->unit}" : $v,
             ])

@@ -3,6 +3,7 @@
 namespace App\Support\Records;
 
 use App\Models\Certificates\Certificate;
+use App\Models\Media\MediaFile;
 use App\Models\Videography\VideographyItem;
 use App\Support\Videography\VideoCode;
 
@@ -78,6 +79,64 @@ final class RecordLookup
         $item = VideographyItem::where('video_code', $code)->first();
 
         return $item?->isPubliclyVisible() ? $item : null;
+    }
+
+    /* Files visitors may open (all served through the record routes, never /media). */
+
+    /** The report file, when the certificate allows it and it is a PDF or image. */
+    public function report(Certificate $certificate): ?MediaFile
+    {
+        if (! $certificate->report_public) {
+            return null;
+        }
+
+        $report = $certificate->reportMedia;
+
+        return $report && ! $report->trashed() && ($report->isPdf() || $report->isImage()) ? $report : null;
+    }
+
+    public function itemImage(Certificate $certificate): ?MediaFile
+    {
+        return self::usable($certificate->imageMedia, 'image');
+    }
+
+    public function videoFile(VideographyItem $item): ?MediaFile
+    {
+        return self::usable($item->videoMedia, 'video');
+    }
+
+    /**
+     * The chosen poster image (largest web copy up to 1600px), else the frame captured from the video.
+     *
+     * @return array{0: MediaFile, 1: string}|null  [file, variant]
+     */
+    public function poster(VideographyItem $item): ?array
+    {
+        if ($poster = self::usable($item->posterMedia, 'image')) {
+            return [$poster, $poster->bestDerivative(1600)?->variant ?? 'original'];
+        }
+
+        $video = $this->videoFile($item);
+
+        return $video?->derivative('poster') ? [$video, 'poster'] : null;
+    }
+
+    /** The published certificate matching the video's Certification ID (informational link only). */
+    public function linkedCertificate(VideographyItem $item): ?Certificate
+    {
+        $certificate = $item->matchingCertificate();
+
+        return $certificate?->isPubliclyVisible() ? $certificate : null;
+    }
+
+    /** @param 'image'|'video' $kind */
+    private static function usable(?MediaFile $media, string $kind): ?MediaFile
+    {
+        if (! $media || $media->trashed()) {
+            return null;
+        }
+
+        return ($kind === 'image' ? $media->isImage() : $media->isVideo()) ? $media : null;
     }
 
     public static function searchUrl(?string $code = null): string

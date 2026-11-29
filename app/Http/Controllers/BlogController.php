@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Blog\BlogCategory;
 use App\Models\Blog\BlogPost;
-use App\Models\Blog\BlogPostSlugRedirect;
 use App\Models\Blog\BlogTag;
+use App\Support\Blog\BlogQueries;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -15,11 +15,13 @@ class BlogController extends Controller
 {
     private const PER_PAGE = 12;
 
+    public function __construct(private readonly BlogQueries $blog) {}
+
     public function index(): View
     {
         return view('pages.blog.index', [
-            'posts' => $this->listing(BlogPost::query()),
-            'categories' => $this->categoriesWithPosts(),
+            'posts' => $this->blog->posts(perPage: self::PER_PAGE),
+            'categories' => $this->blog->categoriesWithPosts(),
             'heading' => 'Blog',
             'intro' => null,
         ]);
@@ -28,8 +30,8 @@ class BlogController extends Controller
     public function category(BlogCategory $category): View
     {
         return view('pages.blog.index', [
-            'posts' => $this->listing(BlogPost::query()->whereHas('categories', fn (Builder $q) => $q->whereKey($category->id))),
-            'categories' => $this->categoriesWithPosts(),
+            'posts' => $this->blog->posts(category: $category, perPage: self::PER_PAGE),
+            'categories' => $this->blog->categoriesWithPosts(),
             'heading' => $category->name,
             'intro' => $category->description,
             'activeCategory' => $category,
@@ -39,8 +41,8 @@ class BlogController extends Controller
     public function tag(BlogTag $tag): View
     {
         return view('pages.blog.index', [
-            'posts' => $this->listing(BlogPost::query()->whereHas('tags', fn (Builder $q) => $q->whereKey($tag->id))),
-            'categories' => $this->categoriesWithPosts(),
+            'posts' => $this->blog->posts(tag: $tag, perPage: self::PER_PAGE),
+            'categories' => $this->blog->categoriesWithPosts(),
             'heading' => "Tagged “{$tag->name}”",
             'intro' => null,
             'noindex' => true, // thin pages: keep out of search results
@@ -49,17 +51,13 @@ class BlogController extends Controller
 
     public function show(string $slug)
     {
-        $post = BlogPost::visible()->where('slug', $slug)->first();
+        [$post, $moved] = $this->blog->findBySlug($slug);
 
-        if ($post === null) {
-            $redirect = BlogPostSlugRedirect::where('old_slug', $slug)->with('post')->first();
-
-            if ($redirect?->post?->isPubliclyVisible()) {
-                return redirect()->to($redirect->post->url(), 301);
-            }
-
-            abort(404);
+        if ($moved) {
+            return redirect()->to($moved->url(), 301);
         }
+
+        abort_if($post === null, 404);
 
         return $this->render($post, preview: false);
     }
@@ -101,19 +99,5 @@ class BlogController extends Controller
         }
 
         return $response;
-    }
-
-    private function listing(Builder $query)
-    {
-        return $query->visible()
-            ->with(['featuredMedia.derivatives', 'categories', 'author'])
-            ->latest('published_at')
-            ->paginate(self::PER_PAGE)
-            ->withQueryString();
-    }
-
-    private function categoriesWithPosts()
-    {
-        return BlogCategory::whereHas('posts', fn (Builder $q) => $q->visible())->orderBy('name')->get();
     }
 }

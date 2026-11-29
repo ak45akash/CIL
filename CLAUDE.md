@@ -94,6 +94,15 @@ Laravel 13 + Filament 5 + Tailwind 4 + Alpine. Spec: `../CIL_India_Updated_Devel
 - Old QR links: add regex rules to `cil.records.legacy_links` (global `RedirectLegacyLinks` middleware) once CIL
   sends samples; the new public URLs must not change after launch.
 
+## Public API (`/api/v1`, routes/api.php)
+
+- Read-only, no auth. Overview in `docs/API.md`; OpenAPI in `App\Support\Api\OpenApi` (served at
+  `/api/v1/openapi.json`). A test fails if a route is missing from it: update both together.
+- Success `{"data": …}` (+ `links`/`meta` for lists); every error via `App\Support\Api\ApiErrors`
+  (`{"error": {code, message, fields?}}`), registered in bootstrap/app.php for `api/*`.
+- Reuse `RecordLookup` / `BlogQueries`; never query records or posts directly in API controllers.
+- Throttles: `api` 120/min, `api-records` 30/min. Record endpoints are behind `records.live`.
+
 ## Dashboard, health, SEO
 
 - Dashboard widgets (`app/Filament/Widgets`) show real counts only, gated per permission; non-lazy.

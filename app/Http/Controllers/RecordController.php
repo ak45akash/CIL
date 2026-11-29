@@ -2,9 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Certificates\Certificate;
 use App\Models\Media\MediaFile;
-use App\Models\Videography\VideographyItem;
 use App\Support\Media\MediaResponder;
 use App\Support\Records\RecordLookup;
 use Illuminate\Http\Request;
@@ -56,15 +54,15 @@ class RecordController extends Controller
 
         return view('pages.records.certificate', [
             'certificate' => $certificate,
-            'report' => $this->reportFor($certificate),
-            'image' => $this->usable($certificate->imageMedia, 'image'),
+            'report' => $this->lookup->report($certificate),
+            'image' => $this->lookup->itemImage($certificate),
         ]);
     }
 
     public function certificateReport(string $code)
     {
         $certificate = $this->lookup->certificate($code);
-        $report = $certificate ? $this->reportFor($certificate) : null;
+        $report = $certificate ? $this->lookup->report($certificate) : null;
         abort_if($report === null || $certificate->code !== $code, 404);
 
         return $this->file($report, 'original');
@@ -73,7 +71,7 @@ class RecordController extends Controller
     public function certificateImage(string $code, string $variant)
     {
         $certificate = $this->lookup->certificate($code);
-        $image = $certificate ? $this->usable($certificate->imageMedia, 'image') : null;
+        $image = $certificate ? $this->lookup->itemImage($certificate) : null;
         abort_if($image === null || $certificate->code !== $code, 404);
 
         return $this->file($image, $variant);
@@ -94,16 +92,16 @@ class RecordController extends Controller
 
         return view('pages.records.video', [
             'item' => $item,
-            'video' => $this->usable($item->videoMedia, 'video'),
-            'poster' => $this->posterFor($item),
-            'certificate' => $item->matchingCertificate()?->isPubliclyVisible() ? $item->matchingCertificate() : null,
+            'video' => $this->lookup->videoFile($item),
+            'poster' => $this->lookup->poster($item),
+            'certificate' => $this->lookup->linkedCertificate($item),
         ]);
     }
 
     public function videoFile(string $code)
     {
         $item = $this->lookup->video($code);
-        $video = $item ? $this->usable($item->videoMedia, 'video') : null;
+        $video = $item ? $this->lookup->videoFile($item) : null;
         abort_if($video === null || $item->video_code !== $code, 404);
 
         return $this->file($video, 'original');
@@ -112,7 +110,7 @@ class RecordController extends Controller
     public function videoPoster(string $code)
     {
         $item = $this->lookup->video($code);
-        $poster = $item && $item->video_code === $code ? $this->posterFor($item) : null;
+        $poster = $item && $item->video_code === $code ? $this->lookup->poster($item) : null;
         abort_if($poster === null, 404);
 
         return $this->file(...$poster);
@@ -129,39 +127,6 @@ class RecordController extends Controller
             'matches' => [],
             'missing' => true,
         ], 404);
-    }
-
-    private function reportFor(Certificate $certificate): ?MediaFile
-    {
-        if (! $certificate->report_public) {
-            return null;
-        }
-
-        $report = $certificate->reportMedia;
-
-        return $report && ! $report->trashed() && ($report->isPdf() || $report->isImage()) ? $report : null;
-    }
-
-    /** @param 'image'|'video' $kind */
-    private function usable(?MediaFile $media, string $kind): ?MediaFile
-    {
-        if (! $media || $media->trashed()) {
-            return null;
-        }
-
-        return ($kind === 'image' ? $media->isImage() : $media->isVideo()) ? $media : null;
-    }
-
-    /** The chosen poster image (largest web copy up to 1600px), else the frame captured from the video. */
-    private function posterFor(VideographyItem $item): ?array
-    {
-        if ($poster = $this->usable($item->posterMedia, 'image')) {
-            return [$poster, $poster->bestDerivative(1600)?->variant ?? 'original'];
-        }
-
-        $video = $this->usable($item->videoMedia, 'video');
-
-        return $video?->derivative('poster') ? [$video, 'poster'] : null;
     }
 
     private function file(MediaFile $media, string $variant): Response
