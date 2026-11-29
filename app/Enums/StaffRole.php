@@ -1,0 +1,68 @@
+<?php
+
+namespace App\Enums;
+
+use App\Support\Access\Permissions;
+
+/**
+ * Built-in staff roles. Their default permissions are applied by
+ * RolesAndPermissionsSeeder; a Super Admin can adjust every role except
+ * Super Admin itself, which always holds every permission.
+ */
+enum StaffRole: string
+{
+    case SuperAdmin = 'super_admin';
+    case CertificateManager = 'certificate_manager';
+    case VideographyManager = 'videography_manager';
+    case BlogEditor = 'blog_editor';
+    case ContentEditor = 'content_editor';
+    case MediaManager = 'media_manager';
+    case Auditor = 'auditor';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::SuperAdmin => 'Super Admin',
+            self::CertificateManager => 'Certificate Manager',
+            self::VideographyManager => 'Videography / Product Manager',
+            self::BlogEditor => 'Blog Editor',
+            self::ContentEditor => 'Website Content Editor',
+            self::MediaManager => 'Media Manager',
+            self::Auditor => 'Viewer / Auditor',
+        };
+    }
+
+    public function description(): string
+    {
+        return match ($this) {
+            self::SuperAdmin => 'Full access, including staff, roles and permissions.',
+            self::CertificateManager => 'Creates, edits and publishes certificate/report records.',
+            self::VideographyManager => 'Manages videography records, product details and CSV imports.',
+            self::BlogEditor => 'Writes, edits and publishes blog posts.',
+            self::ContentEditor => 'Edits website pages and reads contact enquiries.',
+            self::MediaManager => 'Manages the media library, including replacement and deletion.',
+            self::Auditor => 'Read-only access to records, activity, health and SEO.',
+        };
+    }
+
+    /** @return list<string> */
+    public function defaultPermissions(): array
+    {
+        $mediaContributor = Permissions::for(['media'], ['view', 'upload', 'update']);
+
+        return array_values(array_unique(match ($this) {
+            self::SuperAdmin => Permissions::all(),
+            self::CertificateManager => [...Permissions::for(['certificates']), ...$mediaContributor, 'system.seo'],
+            self::VideographyManager => [...Permissions::for(['videography']), ...$mediaContributor, 'system.seo'],
+            self::BlogEditor => [...Permissions::for(['blog']), ...$mediaContributor, 'system.seo'],
+            self::ContentEditor => [...Permissions::for(['pages']), ...$mediaContributor, 'enquiries.view', 'system.seo'],
+            self::MediaManager => Permissions::for(['media']),
+            self::Auditor => Permissions::readOnly(),
+        }));
+    }
+
+    public static function isSystemRole(string $name): bool
+    {
+        return self::tryFrom($name) !== null;
+    }
+}

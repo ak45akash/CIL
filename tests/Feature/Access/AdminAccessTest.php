@@ -1,0 +1,81 @@
+<?php
+
+namespace Tests\Feature\Access;
+
+use App\Enums\StaffRole;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+class AdminAccessTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedAccess();
+    }
+
+    public function test_guests_are_sent_to_login(): void
+    {
+        $this->get('/admin')->assertRedirect('/admin/login');
+        $this->get('/admin/login')->assertOk()->assertSee('images/brand/cil-logo.png');
+    }
+
+    public function test_inactive_staff_and_staff_without_roles_cannot_use_the_panel(): void
+    {
+        $inactive = User::factory()->inactive()->withRole(StaffRole::BlogEditor)->create();
+        $noRole = User::factory()->create();
+
+        $this->actingAs($inactive)->get('/admin')->assertForbidden();
+        $this->actingAs($noRole)->get('/admin')->assertForbidden();
+    }
+
+    /** @return array<string, array{StaffRole, string, int}> */
+    public static function pageAccess(): array
+    {
+        return [
+            'super admin sees staff' => [StaffRole::SuperAdmin, '/admin/staff', 200],
+            'super admin sees roles' => [StaffRole::SuperAdmin, '/admin/roles', 200],
+            'super admin sees activity' => [StaffRole::SuperAdmin, '/admin/activities', 200],
+            'super admin can add staff' => [StaffRole::SuperAdmin, '/admin/staff/create', 200],
+            'auditor sees staff' => [StaffRole::Auditor, '/admin/staff', 200],
+            'auditor sees activity' => [StaffRole::Auditor, '/admin/activities', 200],
+            'auditor cannot add staff' => [StaffRole::Auditor, '/admin/staff/create', 403],
+            'auditor cannot create roles' => [StaffRole::Auditor, '/admin/roles/create', 403],
+            'blog editor cannot see staff' => [StaffRole::BlogEditor, '/admin/staff', 403],
+            'blog editor cannot see roles' => [StaffRole::BlogEditor, '/admin/roles', 403],
+            'blog editor cannot see activity' => [StaffRole::BlogEditor, '/admin/activities', 403],
+            'media manager cannot see staff' => [StaffRole::MediaManager, '/admin/staff', 403],
+            'blog editor reaches dashboard' => [StaffRole::BlogEditor, '/admin', 200],
+        ];
+    }
+
+    #[DataProvider('pageAccess')]
+    public function test_pages_are_authorised_server_side(StaffRole $role, string $url, int $status): void
+    {
+        $this->actingAs($this->staff($role))->get($url)->assertStatus($status);
+    }
+
+    public function test_auditor_can_open_a_role_read_only(): void
+    {
+        $role = \Spatie\Permission\Models\Role::findByName('blog_editor');
+
+        $this->actingAs($this->staff(StaffRole::Auditor))
+            ->get("/admin/roles/{$role->id}/edit")
+            ->assertOk()
+            ->assertDontSee('Save changes');
+    }
+
+    public function test_only_super_admin_can_edit_a_super_admin(): void
+    {
+        $admin = $this->staff(StaffRole::SuperAdmin);
+        $manager = $this->staff(StaffRole::Auditor);
+        $manager->givePermissionTo(['staff.update']);
+
+        $this->actingAs($manager)->get("/admin/staff/{$admin->id}/edit")->assertForbidden();
+        $this->actingAs($this->staff(StaffRole::SuperAdmin))->get("/admin/staff/{$admin->id}/edit")->assertOk();
+    }
+}

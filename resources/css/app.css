@@ -1,0 +1,113 @@
+@import 'tailwindcss';
+
+@source '../views/**/*.blade.php';
+@source '../../app/**/*.php';
+@source '../../storage/framework/views/*.php';
+
+/*
+ * CIL India design tokens — black, gold and white, from the supplied logo.
+ * Contrast (WCAG): gold #8B6105 on white 5.5:1 (text OK); deep gold #6F4D04 on white 7.7:1;
+ * gold highlight #C49A3A on white 2.6:1 (lines/borders only) but 6.9:1 on charcoal (use it for
+ * gold text on dark surfaces). White on gold buttons 5.5:1.
+ */
+@theme {
+    --color-gold: #8b6105;
+    --color-gold-highlight: #c49a3a;
+    --color-gold-deep: #6f4d04;
+    --color-ink: #000000;
+    --color-charcoal: #171717;
+    --color-paper: #ffffff;
+    --color-ivory: #f7f6f2;
+    --color-line: #e5e1d8;
+    --color-muted: #57534e;
+    --color-muted-on-dark: #c9c6bf;
+    --color-danger: #b42318;
+    --color-danger-soft: #fef3f2;
+    --color-success: #067647;
+    --color-success-soft: #ecfdf3;
+    --color-warning: #93370d;
+    --color-warning-soft: #fffaeb;
+
+    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Playfair Display Variable', ui-serif, Georgia, 'Times New Roman', serif;
+
+    --container-site: 76rem;
+    --tracking-eyebrow: 0.18em;
+}
+
+@layer base {
+    html {
+        -webkit-text-size-adjust: 100%;
+        text-rendering: optimizeLegibility;
+    }
+
+    body {
+        @apply bg-paper text-charcoal font-sans antialiased;
+    }
+
+    h1, h2, h3 {
+        @apply font-display text-ink;
+        text-wrap: balance;
+    }
+
+    ::selection {
+        background: color-mix(in srgb, var(--color-gold-highlight) 35%, transparent);
+    }
+
+    /* One visible, consistent focus style everywhere. */
+    :focus-visible {
+        outline: 2px solid var(--color-gold);
+        outline-offset: 3px;
+    }
+
+    .surface-dark :focus-visible {
+        outline-color: var(--color-gold-highlight);
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+}
+
+@layer components {
+    .container-site {
+        @apply mx-auto w-full max-w-(--container-site) px-4 sm:px-6 lg:px-8;
+    }
+
+    .eyebrow {
+        @apply text-xs font-semibold uppercase tracking-(--tracking-eyebrow) text-gold;
+    }
+
+    .surface-dark .eyebrow {
+        @apply text-gold-highlight;
+    }
+
+    .hairline {
+        @apply h-px w-16 bg-gold-highlight;
+    }
+
+    .link {
+        @apply text-gold-deep underline decoration-gold-highlight/60 underline-offset-4 transition-colors hover:text-ink hover:decoration-gold;
+    }
+
+    .surface-dark .link {
+        @apply text-gold-highlight hover:text-paper;
+    }
+
+    .prose-cil {
+        @apply max-w-prose text-base leading-relaxed text-charcoal;
+    }
+
+    .prose-cil p + p {
+        @apply mt-4;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
+}
