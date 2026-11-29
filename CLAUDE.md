@@ -53,6 +53,17 @@ Laravel 13 + Filament 5 + Tailwind 4 + Alpine. Spec: `../CIL_India_Updated_Devel
   Enquiries saved always; emailed only if `enquiry_notify_email` is set.
 - `CIL_SEARCH_ENABLED=false` hides search UI in production until the records phase.
 
+## Dashboard, health, SEO
+
+- Dashboard widgets (`app/Filament/Widgets`) show real counts only, gated per permission; non-lazy.
+- `HealthChecks` runs live checks; anything unmeasurable reports "unknown" (e.g. backups, cron
+  before its first heartbeat). Errors are summarised from the local log with emails/paths/IPs redacted.
+- Server needs cron: `* * * * * cd /path && php artisan schedule:run` (heartbeat, activity log
+  cleanup, failed-job pruning; see routes/console.php).
+- `SeoChecklist` = explainable pass/warn/fail/info checks per page/post (not a ranking score).
+- `/robots.txt` blocks everything outside production (override `CIL_ALLOW_INDEXING`); `/sitemap.xml`
+  lists indexable pages, live posts (no noindex, no external canonical) and categories.
+
 ## Access control
 
 - Permission catalogue: `app/Support/Access/Permissions.php`. Roles: `app/Enums/StaffRole.php`.

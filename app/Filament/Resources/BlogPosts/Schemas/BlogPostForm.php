@@ -16,6 +16,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
@@ -105,6 +106,10 @@ class BlogPostForm
                                 ->kinds([MediaKind::Image])
                                 ->helperText('Shown when the post is shared on WhatsApp, LinkedIn, etc. Defaults to the featured image. Ideal size 1200×630.'),
                         ]),
+                    Section::make('SEO checklist')
+                        ->collapsed()
+                        ->visible(fn (?BlogPost $record) => $record !== null && (auth()->user()?->can('system.seo') ?? false))
+                        ->schema([View::make('filament.seo.record-checklist')]),
                 ])->columnSpan(['lg' => 2]),
 
                 Group::make([

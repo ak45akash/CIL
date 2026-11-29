@@ -26,6 +26,9 @@ return [
         ['label' => 'Contact', 'path' => '/contact'],
     ],
 
+    // robots.txt: null = allow crawlers only in production; true/false to override.
+    'allow_indexing' => env('CIL_ALLOW_INDEXING') === null ? null : filter_var(env('CIL_ALLOW_INDEXING'), FILTER_VALIDATE_BOOL),
+
     // Public certificate/video search. Off until the records phase is live.
     'search_enabled' => (bool) env('CIL_SEARCH_ENABLED', false),
 

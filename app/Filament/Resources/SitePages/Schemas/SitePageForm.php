@@ -12,6 +12,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 
 class SitePageForm
@@ -42,6 +43,9 @@ class SitePageForm
                                 ->helperText('Defaults to the page image, then the CIL mark. Ideal size 1200×630.'),
                             Toggle::make('noindex')->label('Hide from search engines (noindex)'),
                         ]),
+                        Section::make('SEO checklist')
+                            ->visible(fn () => auth()->user()?->can('system.seo') ?? false)
+                            ->schema([View::make('filament.seo.record-checklist')]),
                     ]),
                 ]),
             ]);

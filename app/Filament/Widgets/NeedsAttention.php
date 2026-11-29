@@ -1,0 +1,68 @@
+<?php
+
+namespace App\Filament\Widgets;
+
+use App\Enums\BlogPostState;
+use App\Filament\Pages\SiteHealthPage;
+use App\Filament\Resources\BlogPosts\BlogPostResource;
+use App\Filament\Resources\Enquiries\EnquiryResource;
+use App\Filament\Resources\MediaFiles\MediaFileResource;
+use App\Filament\Resources\SitePages\SitePageResource;
+use App\Models\Blog\BlogPost;
+use App\Models\Media\MediaFile;
+use App\Models\Site\Enquiry;
+use App\Models\Site\SitePage;
+use App\Support\Health\HealthChecks;
+use Filament\Widgets\Widget;
+
+/** Drafts, failures and messages waiting for someone, limited to what the user can act on. */
+class NeedsAttention extends Widget
+{
+    protected static bool $isLazy = false;
+
+    protected static ?int $sort = 2;
+
+    protected string $view = 'filament.widgets.needs-attention';
+
+    protected int|string|array $columnSpan = 1;
+
+    /** @return list<array{label: string, detail: ?string, url: string, tone: string}> */
+    public function items(): array
+    {
+        $user = auth()->user();
+        $items = [];
+
+        if ($user->can('pages.view')) {
+            foreach (SitePage::whereNotNull('draft')->get() as $page) {
+                $items[] = ['label' => "Unpublished changes: {$page->title}", 'detail' => 'Saved '.$page->draft_updated_at?->diffForHumans(), 'url' => SitePageResource::getUrl('edit', ['record' => $page]), 'tone' => 'warning'];
+            }
+        }
+
+        if ($user->can('blog.view')) {
+            $drafts = BlogPost::inState(BlogPostState::Draft)->count();
+            if ($drafts) {
+                $items[] = ['label' => "{$drafts} blog draft(s)", 'detail' => null, 'url' => BlogPostResource::getUrl('index', ['tableFilters' => ['state' => ['value' => 'draft']]]), 'tone' => 'gray'];
+            }
+            foreach (BlogPost::inState(BlogPostState::Scheduled)->orderBy('published_at')->limit(3)->get() as $post) {
+                $items[] = ['label' => "Scheduled: {$post->title}", 'detail' => 'Goes live '.$post->published_at->format('d M, H:i'), 'url' => BlogPostResource::getUrl('edit', ['record' => $post]), 'tone' => 'info'];
+            }
+        }
+
+        if ($user->can('media.view') && ($failed = MediaFile::where('processing_status', 'failed')->count())) {
+            $items[] = ['label' => "{$failed} media file(s) failed processing", 'detail' => 'Originals are safe', 'url' => MediaFileResource::getUrl('index', ['tableFilters' => ['processing_status' => ['value' => 'failed']]]), 'tone' => 'danger'];
+        }
+
+        if ($user->can('enquiries.view') && ($new = Enquiry::where('status', 'new')->count())) {
+            $items[] = ['label' => "{$new} new enquiry(ies)", 'detail' => null, 'url' => EnquiryResource::getUrl(), 'tone' => 'warning'];
+        }
+
+        if ($user->can('system.health')) {
+            $summary = HealthChecks::summary(app(HealthChecks::class)->run());
+            if ($summary['problem'] || $summary['warning']) {
+                $items[] = ['label' => 'Website health: '.$summary['problem'].' problem(s), '.$summary['warning'].' warning(s)', 'detail' => null, 'url' => SiteHealthPage::getUrl(), 'tone' => $summary['problem'] ? 'danger' : 'warning'];
+            }
+        }
+
+        return $items;
+    }
+}
