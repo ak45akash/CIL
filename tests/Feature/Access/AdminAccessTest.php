@@ -27,7 +27,7 @@ class AdminAccessTest extends TestCase
     public function test_auth_pages_are_available(): void
     {
         $this->get('/admin/password-reset/request')->assertOk();
-        $this->get('/admin/register')->assertOk();
+        $this->get('/admin/register')->assertNotFound();
 
         $user = User::factory()->withRole(StaffRole::SuperAdmin)->create();
         $this->actingAs($user)->get('/admin/profile')->assertOk();

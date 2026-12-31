@@ -29,7 +29,6 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login()
             ->passwordReset()
-            ->registration()
             ->profile()
             ->emailVerification()
             ->viteTheme('resources/css/filament/admin/theme.css')

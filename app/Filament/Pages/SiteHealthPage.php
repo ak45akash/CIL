@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Enums\StaffRole;
 use App\Support\Health\HealthChecks;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -15,9 +16,9 @@ class SiteHealthPage extends Page
 
     protected static string|UnitEnum|null $navigationGroup = 'System';
 
-    protected static ?string $navigationLabel = 'Website health';
+    protected static ?string $navigationLabel = 'System Health';
 
-    protected static ?string $title = 'Website health';
+    protected static ?string $title = 'System Health';
 
     protected static ?string $slug = 'health';
 
@@ -25,7 +26,7 @@ class SiteHealthPage extends Page
 
     public static function canAccess(): bool
     {
-        return auth()->user()?->can('system.health') ?? false;
+        return auth()->user()?->hasRole(StaffRole::SuperAdmin->value) ?? false;
     }
 
     public function getSubheading(): ?string

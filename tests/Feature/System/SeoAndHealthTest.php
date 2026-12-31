@@ -157,7 +157,7 @@ class SeoAndHealthTest extends BlogTestCase
     public function test_health_page_and_dashboard_by_role(): void
     {
         $this->actingAs($this->admin)->get('/admin/health')->assertOk()->assertSee('Not configured')->assertSee('Backups');
-        $this->actingAs($this->staff(StaffRole::Auditor))->get('/admin/health')->assertOk();
+        $this->actingAs($this->staff(StaffRole::Auditor))->get('/admin/health')->assertForbidden();
         $this->actingAs($this->staff(StaffRole::BlogEditor))->get('/admin/health')->assertForbidden();
 
         $this->makePost(['title' => 'Draft one']);

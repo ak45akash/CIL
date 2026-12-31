@@ -26,7 +26,7 @@ class HealthChecks
     {
         $results = [];
 
-        foreach (['application', 'database', 'storage', 'scheduler', 'queue', 'errors', 'mail', 'media', 'backups'] as $check) {
+        foreach (['application', 'performance', 'ssl', 'database', 'storage', 'cache', 'scheduler', 'queue', 'errors', 'mail', 'media', 'backups'] as $check) {
             try {
                 array_push($results, ...$this->{$check}());
             } catch (Throwable $e) {
@@ -82,6 +82,71 @@ class HealthChecks
         return $results;
     }
 
+    private function performance(): array
+    {
+        $started = microtime(true);
+        DB::selectOne('select 1 as ok');
+        $ms = (int) round((microtime(true) - $started) * 1000);
+        $results = [HealthResult::ok('Performance', 'Response check', "Application and database responded in {$ms} ms.")];
+
+        $uptime = @file_get_contents('/proc/uptime');
+        if ($uptime !== false && preg_match('/^(\d+)/', $uptime, $m)) {
+            $days = intdiv((int) $m[1], 86400);
+            $hours = intdiv(((int) $m[1]) % 86400, 3600);
+            $results[] = HealthResult::ok('Performance', 'Server uptime', "{$days} day(s), {$hours} hour(s) since the server last restarted.");
+        } else {
+            $results[] = HealthResult::unknown('Performance', 'Server uptime', 'Not reported by this hosting.');
+        }
+
+        return $results;
+    }
+
+    private function ssl(): array
+    {
+        $host = parse_url((string) config('app.url'), PHP_URL_HOST);
+        if (! $host || ! str_starts_with((string) config('app.url'), 'https://')) {
+            return [HealthResult::unknown('SSL', 'Certificate expiry', 'Site address is not https, so there is no certificate to check.')];
+        }
+
+        $context = stream_context_create(['ssl' => ['capture_peer_cert' => true, 'verify_peer' => false, 'verify_peer_name' => false]]);
+        $client = @stream_socket_client("ssl://{$host}:443", $errno, $errstr, 3, STREAM_CLIENT_CONNECT, $context);
+        if ($client === false) {
+            return [HealthResult::unknown('SSL', 'Certificate expiry', 'Could not connect to check the certificate.')];
+        }
+        $params = stream_context_get_params($client);
+        fclose($client);
+        $cert = $params['options']['ssl']['peer_certificate'] ?? null;
+        $info = $cert ? openssl_x509_parse($cert) : false;
+        if (! $info || empty($info['validTo_time_t'])) {
+            return [HealthResult::unknown('SSL', 'Certificate expiry', 'Certificate details could not be read.')];
+        }
+        $days = (int) floor(($info['validTo_time_t'] - time()) / 86400);
+        $date = date('d M Y', $info['validTo_time_t']);
+        $text = "Expires {$date} ({$days} day(s) left).";
+
+        return [match (true) {
+            $days < 0 => HealthResult::problem('SSL', 'Certificate expiry', $text.' It has expired.'),
+            $days < 14 => HealthResult::warning('SSL', 'Certificate expiry', $text.' Renew soon.'),
+            default => HealthResult::ok('SSL', 'Certificate expiry', $text),
+        }];
+    }
+
+    private function cache(): array
+    {
+        try {
+            $key = 'health:probe:'.Str::random(8);
+            Cache::put($key, 'ok', 10);
+            $ok = Cache::get($key) === 'ok';
+            Cache::forget($key);
+
+            return [$ok
+                ? HealthResult::ok('Cache', 'Cache store', 'Working ('.config('cache.default').').')
+                : HealthResult::problem('Cache', 'Cache store', 'A test value could not be read back.')];
+        } catch (Throwable) {
+            return [HealthResult::problem('Cache', 'Cache store', 'Not working.')];
+        }
+    }
+
     private function database(): array
     {
         $started = microtime(true);
@@ -99,6 +164,23 @@ class HealthChecks
                 : HealthResult::ok('Database', 'Migrations', 'Up to date.');
         } catch (Throwable) {
             $results[] = HealthResult::unknown('Database', 'Migrations', 'Could not be checked.');
+        }
+
+        try {
+            $size = DB::selectOne('select coalesce(sum(data_length + index_length), 0) as bytes from information_schema.tables where table_schema = database()')->bytes ?? 0;
+            $results[] = HealthResult::ok('Database', 'Database size', Number::fileSize((int) $size, precision: 1).'.');
+        } catch (Throwable) {
+            $results[] = HealthResult::unknown('Database', 'Database size', 'Could not be measured.');
+        }
+
+        $counts = [];
+        foreach (['certificates' => 'Certificates', 'videography_items' => 'Videos', 'media_files' => 'Media files'] as $table => $label) {
+            if (Schema::hasTable($table)) {
+                $counts[] = $label.': '.number_format(DB::table($table)->count());
+            }
+        }
+        if ($counts) {
+            $results[] = HealthResult::ok('Database', 'Records', implode(' · ', $counts).'.');
         }
 
         return $results;
@@ -141,6 +223,18 @@ class HealthChecks
                 default => HealthResult::ok('Storage', 'Free space', $text),
             };
         }
+
+        $inode = null;
+        if (function_exists('exec')) {
+            $out = [];
+            @exec('df -i '.escapeshellarg(storage_path()).' 2>/dev/null | tail -1', $out);
+            if (! empty($out[0]) && preg_match('/\s(\d+)\s+(\d+)\s+(\d+)\s+(\d+)%/', $out[0], $m)) {
+                $inode = [(int) $m[2], (int) $m[3], (int) $m[4]];
+            }
+        }
+        $results[] = $inode
+            ? HealthResult::ok('Storage', 'File count (inodes)', number_format($inode[0]).' used, '.number_format($inode[1]).' free ('.$inode[2].'% used). Note: this is the whole server disk; the hosting plan limit is in the control panel.')
+            : HealthResult::unknown('Storage', 'File count (inodes)', 'Not reported here. Check the hosting control panel.');
 
         return $results;
     }
@@ -219,7 +313,7 @@ class HealthChecks
 
         return [in_array($mailer, ['log', 'array'], true)
             ? HealthResult::unknown('Email', 'Outgoing email', "Not configured: emails are written to the log (“{$mailer}”) instead of being sent. Enquiry notifications will not arrive.")
-            : HealthResult::ok('Email', 'Outgoing email', "Configured (“{$mailer}”). Delivery itself is not tested here.")];
+            : HealthResult::ok('Email', 'Outgoing email', "Configured (“{$mailer}”, from ".config('mail.from.address').'). Delivery itself is not tested here.')];
     }
 
     private function media(): array
