@@ -8,15 +8,12 @@ use App\Models\Certificates\Certificate;
 use App\Models\Certificates\CertificateField;
 use App\Support\Certificates\CertificateCode;
 use App\Support\SiteSettings;
-use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
-use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 
 class CertificateForm
@@ -52,34 +49,16 @@ class CertificateForm
 
                 Group::make([
                     Section::make('Code')->schema([
-                        // Create: generate or enter an existing code.
-                        Radio::make('code_mode')
-                            ->label('Certificate code')
-                            ->options([
-                                'generate' => 'Generate the next code automatically',
-                                'existing' => 'Enter an existing code (already printed / legacy)',
-                            ])
-                            ->default('generate')
-                            ->live()
-                            ->visible(fn (string $operation) => $operation === 'create' && $detailsEnabled),
-                        Text::make('Just upload the certificate JPEG image or PDF file. The code comes from the file name when it is a valid unused code, otherwise the next code for today is generated automatically.')
+                        Text::make('Just upload the certificate JPEG image or PDF file. The file name is the certificate ID (for example 2027010101.jpg). The website never renames files or generates codes, so a file with a wrong or duplicate name will be refused.')
                             ->color('gray')
                             ->visible(fn (string $operation) => $operation === 'create' && ! $detailsEnabled),
-                        DatePicker::make('issue_date')
-                            ->label('Issue date')
-                            ->default(now())
-                            ->maxDate(now()->addDay())
-                            ->native(false)
-                            ->displayFormat('d M Y')
-                            ->required(fn (Get $get) => $get('code_mode') === 'generate')
-                            ->visible(fn (Get $get, string $operation) => $detailsEnabled && $operation === 'create' && $get('code_mode') !== 'existing')
-                            ->helperText('The code is the issue date plus the next free number for that day, e.g. 2026082219.'),
                         TextInput::make('existing_code')
-                            ->label('Existing code')
+                            ->label('Certificate code (the file name / ID)')
                             ->placeholder('YYYYMMDDNN')
                             ->length(10)
-                            ->required(fn (Get $get) => $get('code_mode') === 'existing')
-                            ->visible(fn (Get $get, string $operation) => $detailsEnabled && $operation === 'create' && $get('code_mode') === 'existing')
+                            ->required()
+                            ->visible(fn (string $operation) => $detailsEnabled && $operation === 'create')
+                            ->helperText('The code the jeweller gave this certificate, exactly as in the file name. It is never generated or changed by the website.')
                             ->rule(fn () => function (string $attribute, $value, \Closure $fail) {
                                 if (blank($value)) {
                                     return;
@@ -87,7 +66,7 @@ class CertificateForm
                                 if (! CertificateCode::isValid((string) $value)) {
                                     $fail('Enter 10 digits: a real date (YYYYMMDD) then a 2-digit number from 01.');
                                 } elseif (CertificateCode::isTaken((string) $value)) {
-                                    $fail('This code is already used.');
+                                    $fail('This ID already exists. It will not be renamed; check the file name.');
                                 }
                             }),
                         // Edit: show the code.

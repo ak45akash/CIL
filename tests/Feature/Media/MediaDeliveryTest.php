@@ -77,7 +77,7 @@ class MediaDeliveryTest extends MediaTestCase
 
         $uploaded = \App\Models\Media\MediaFile::where('original_filename', 'diamond-ring.jpg')->firstOrFail();
         $this->assertFalse($uploaded->is_public);
-        $this->assertSame('Diamond Ring', $uploaded->title);
+        $this->assertSame('diamond-ring.jpg', $uploaded->title, 'the uploaded name is never renamed');
 
         $this->get("/admin/media/{$uploaded->uuid}/edit")->assertOk()->assertSee($uploaded->sha256);
     }

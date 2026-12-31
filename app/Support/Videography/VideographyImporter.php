@@ -42,7 +42,7 @@ class VideographyImporter
     public function templateCsv(): string
     {
         $sample = [
-            'video_code' => '', 'video_id' => 'VID-0001', 'code_date' => now()->format('Y-m-d'), 'status' => 'draft',
+            'video_code' => config('videography.code_prefix').now()->format('Ymd').'01', 'video_id' => 'VID-0001', 'code_date' => now()->format('Y-m-d'), 'status' => 'draft',
             'video_file' => 'VID-0001.mp4', 'poster_file' => '', 'title' => '', 'description' => '',
             'terms' => '', 'hide_fields' => 'firm_name', 'internal_notes' => 'Sample row: delete before importing',
             'article' => 'Ring', 'certification_id' => '2022072501', 'certification_lab' => 'CIL INDIA', 'metal' => 'Gold',
@@ -57,9 +57,9 @@ class VideographyImporter
     {
         $prefix = config('videography.code_prefix');
         $guide = [
-            ['video_code', 'One of video_code / video_id', "Public code visitors search for. Leave empty to generate one ({$prefix}YYYYMMDDNN) from code_date. Letters, digits and hyphens; not 10 digits (that is a certificate code)."],
+            ['video_code', 'For new videos', "Public code visitors search for — the same ID as the file name ({$prefix}YYYYMMDDNN). Codes are never generated or renamed by the website; a new video without a code is refused. Letters, digits and hyphens; not 10 digits (that is a certificate code)."],
             ['video_id', 'One of video_code / video_id', 'CIL’s own Video ID. Separate from the Certification ID. Lets a later import update the same video.'],
-            ['code_date', 'No', 'Date used when generating a code: YYYY-MM-DD or DD/MM/YYYY. Defaults to today.'],
+            ['code_date', 'No', 'Kept for old files; not used. The code itself carries the date.'],
             ['status', 'No', '“draft” (default) or “published”. Publishing needs publish permission and a video file.'],
             ['video_file', 'No (needed to publish)', 'Exact file name (e.g. VID-0001.mp4) or media ID of a video already in the media library. Upload files first with “Upload video files”.'],
             ['poster_file', 'No', 'Exact file name or media ID of a poster image. If empty, the frame captured from the video is used.'],
@@ -230,7 +230,10 @@ class VideographyImporter
             return ['update', null];
         }
 
-        if ($code !== '' && VideoCode::isTaken($code)) {
+        if ($code === '') {
+            throw new RowException('New videos need their video_code (the file name is the ID, for example V2027010101). Codes are never generated or renamed by the website.');
+        }
+        if (VideoCode::isTaken($code)) {
             throw new RowException("The video code {$code} is already used.");
         }
         if (! $user->can('create', VideographyItem::class)) {
@@ -239,14 +242,12 @@ class VideographyImporter
 
         $this->manager->clean($data);
         $this->assertPublishable($status, $data['video_media_id'] ?? null);
-        $date = $this->parseDate($row['code_date'] ?? '') ?? CarbonImmutable::today();
-
         if (! $commit) {
-            return ['create', $code === '' ? 'A new code will be generated for '.$date->format('d M Y').'.' : null];
+            return ['create', null];
         }
 
-        $item = DB::transaction(function () use ($user, $data, $code, $date, $run, $status) {
-            $item = $this->manager->create($user, $data, $date, $code ?: null, $run->id);
+        $item = DB::transaction(function () use ($user, $data, $code, $run, $status) {
+            $item = $this->manager->create($user, $data, null, $code, $run->id);
             $this->applyStatus($user, $item, $status);
 
             return $item;

@@ -20,7 +20,8 @@ class MediaStorageTest extends MediaTestCase
         $this->assertSame(hash_file('sha256', $source), $media->sha256);
         $this->assertSame(file_get_contents($source), Storage::disk('media')->get($media->path));
         $this->assertSame([1800, 1200], [$media->width, $media->height]);
-        $this->assertSame('Gold Ring Front', $media->title);
+        $this->assertSame('Gold_Ring-front.png', $media->title, 'the uploaded name is never renamed');
+        $this->assertSame('Gold_Ring-front.png', $media->original_filename);
         $this->assertTrue($media->is_public, 'images are public by default');
         $this->assertStringNotContainsString($media->path, $media->toJson(), 'storage path must never be serialised');
     }

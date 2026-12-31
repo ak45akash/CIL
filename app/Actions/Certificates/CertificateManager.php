@@ -22,7 +22,7 @@ class CertificateManager
 {
     /**
      * @param  array{details?: array, reference?: ?string, report_media_id?: ?int, image_media_id?: ?int, report_public?: bool, terms?: ?string, internal_notes?: ?string}  $data
-     * @param  string|null  $existingCode  enter a legacy/pre-printed code instead of generating one
+     * @param  string|null  $existingCode  the code from the file name / entered by staff; never generated
      */
     public function create(User $actor, array $data, ?CarbonInterface $issueDate = null, ?string $existingCode = null, ?int $importRunId = null): Certificate
     {
@@ -45,8 +45,7 @@ class CertificateManager
                 $code = $existingCode;
                 CertificateCode::registerExisting($code);
             } else {
-                $date = $issueDate ?? now();
-                ['code' => $code, 'sequence' => $sequence] = CertificateCode::next($date);
+                throw new CertificateCodeException('The file name is the certificate ID. Name the file with its code (YYYYMMDDNN, for example 2027010101.jpg) and upload it again. Codes are never generated or renamed by the website.');
             }
 
             $certificate = new Certificate;

@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
 class VideographyManager
 {
     /**
-     * @param  string|null  $manualCode  a code chosen by staff instead of a generated one
+     * @param  string|null  $manualCode  the code from the file name / entered by staff; never generated
      */
     public function create(User $actor, array $data, ?CarbonInterface $codeDate = null, ?string $manualCode = null, ?int $importRunId = null): VideographyItem
     {
@@ -40,7 +40,7 @@ class VideographyManager
                 $date = $parsed['date'] ?? null;
                 $sequence = $parsed['sequence'] ?? null;
             } else {
-                ['code' => $code, 'date' => $date, 'sequence' => $sequence] = VideoCode::next($codeDate ?? now());
+                throw new VideoCodeException('The file name is the video ID. Name the file with its code (for example V2027010101.mp4) or enter the code, and try again. Codes are never generated or renamed by the website.');
             }
 
             $item = new VideographyItem;

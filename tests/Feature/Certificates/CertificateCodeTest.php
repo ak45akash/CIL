@@ -23,39 +23,21 @@ class CertificateCodeTest extends CertificateTestCase
         }
     }
 
-    public function test_codes_are_sequential_per_day_and_skip_existing_codes(): void
+    public function test_codes_are_never_generated_the_given_id_is_kept_exactly(): void
     {
         $manager = app(CertificateManager::class);
-        $day = Carbon::parse('2026-08-22');
 
-        $this->assertSame('2026082201', $manager->create($this->admin, [], $day)->code);
-        $this->assertSame('2026082202', $manager->create($this->admin, [], $day)->code);
+        // No code given: refused, never auto-generated or renamed.
+        try {
+            $manager->create($this->admin, [], Carbon::parse('2026-08-22'));
+            $this->fail('a code was generated');
+        } catch (CertificateCodeException $e) {
+            $this->assertStringContainsString('never generated or renamed', $e->getMessage());
+        }
+        $this->assertSame(0, Certificate::count());
 
-        $manager->create($this->admin, [], null, '2026082204'); // legacy code entered by hand
-        $this->assertSame('2026082205', $manager->create($this->admin, [], $day)->code, 'generation continues after the highest existing number');
-
-        $this->assertSame('2026082301', $manager->create($this->admin, [], Carbon::parse('2026-08-23'))->code, 'each day starts at 01');
-    }
-
-    public function test_more_than_99_in_a_day_is_refused_not_overflowed(): void
-    {
-        $manager = app(CertificateManager::class);
-        $manager->create($this->admin, [], null, '2026010199');
-
-        $this->expectException(CertificateCodeException::class);
-        $this->expectExceptionMessage('All 99 certificate numbers');
-        $manager->create($this->admin, [], Carbon::parse('2026-01-01'));
-    }
-
-    public function test_concurrent_creation_never_duplicates(): void
-    {
-        $manager = app(CertificateManager::class);
-        $day = Carbon::parse('2026-05-05');
-
-        $codes = collect(range(1, 30))->map(fn () => $manager->create($this->admin, [], $day)->code);
-
-        $this->assertCount(30, $codes->unique());
-        $this->assertSame('2026050530', $codes->last());
+        $this->assertSame('2026082204', $manager->create($this->admin, [], null, '2026082204')->code);
+        $this->assertSame('2026082301', $manager->create($this->admin, [], null, '2026082301')->code);
     }
 
     public function test_existing_code_must_be_free_and_match_issue_date(): void
@@ -92,7 +74,7 @@ class CertificateCodeTest extends CertificateTestCase
         $blogEditor = $this->staff(StaffRole::BlogEditor);
         $certificateManager = $this->staff(StaffRole::CertificateManager);
 
-        $certificate = $manager->create($certificateManager, ['details' => ['article' => 'Ring']]);
+        $certificate = $manager->create($certificateManager, ['details' => ['article' => 'Ring']], null, '2026100101');
         $manager->publish($certificateManager, $certificate);
 
         $writer = $this->staff(StaffRole::Auditor);
@@ -109,7 +91,7 @@ class CertificateCodeTest extends CertificateTestCase
     {
         $certificate = app(CertificateManager::class)->create($this->admin, ['details' => [
             'article' => 'Ring', 'gross_weight' => '4.300', 'client_name' => 'Chauhan Sons', 'unknown_field' => 'x',
-        ]]);
+        ]], null, '2026100102');
 
         $public = collect($certificate->publicDetails());
         $this->assertSame(['Article', 'Gross weight'], $public->pluck('label')->all());
@@ -123,12 +105,12 @@ class CertificateCodeTest extends CertificateTestCase
         $manager = app(CertificateManager::class);
 
         try {
-            $manager->create($this->admin, ['details' => ['gross_weight' => 'heavy']]);
+            $manager->create($this->admin, ['details' => ['gross_weight' => 'heavy']], null, '2026100103');
             $this->fail('non-numeric weight accepted');
         } catch (\Illuminate\Validation\ValidationException) {
         }
 
         $this->expectException(\Illuminate\Validation\ValidationException::class);
-        $manager->publish($this->admin, $manager->create($this->admin, []));
+        $manager->publish($this->admin, $manager->create($this->admin, [], null, '2026100104'));
     }
 }

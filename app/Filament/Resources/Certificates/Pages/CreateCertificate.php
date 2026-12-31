@@ -11,7 +11,6 @@ use App\Support\SiteSettings;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Carbon;
 
 class CreateCertificate extends CreateRecord
 {
@@ -20,21 +19,34 @@ class CreateCertificate extends CreateRecord
     protected function handleRecordCreation(array $data): Model
     {
         $simple = ! app(SiteSettings::class)->certificateDetailsEnabled();
-        $existing = ($data['code_mode'] ?? 'generate') === 'existing' ? ($data['existing_code'] ?? null) : null;
-        $issueDate = ! $existing && filled($data['issue_date'] ?? null) ? Carbon::parse($data['issue_date']) : null;
+        $existing = $data['existing_code'] ?? null;
 
         if ($simple) {
-            // Code from the file name when it is a valid unused code,
-            // otherwise the next auto sequence for today.
+            // The file name is the ID. It is never renamed and no code is
+            // generated: a wrong or duplicate name is a clear error.
             $media = isset($data['report_media_id']) ? MediaFile::find($data['report_media_id']) : null;
             $stem = $media ? pathinfo((string) $media->original_filename, PATHINFO_FILENAME) : '';
-            $existing = CertificateCode::isValid($stem) && ! CertificateCode::isTaken($stem) ? $stem : null;
-            $issueDate = null;
+
+            if (! CertificateCode::isValid($stem)) {
+                Notification::make()->danger()->title('Certificate not created')
+                    ->body('The file name is the certificate ID. Name the file with its code (YYYYMMDDNN, for example 2027010101.jpg) and upload it again. The website never renames files or generates codes.')
+                    ->persistent()->send();
+                $this->halt();
+            }
+
+            if (CertificateCode::isTaken($stem)) {
+                Notification::make()->danger()->title('Certificate not created')
+                    ->body("The ID {$stem} already exists. The file was not renamed; check the file name and upload it with its correct ID.")
+                    ->persistent()->send();
+                $this->halt();
+            }
+
+            $existing = $stem;
             $data['report_public'] = true;
         }
 
         try {
-            $certificate = app(CertificateManager::class)->create(auth()->user(), $data, $issueDate, $existing);
+            $certificate = app(CertificateManager::class)->create(auth()->user(), $data, null, $existing);
 
             if ($simple && auth()->user()->can('publish', $certificate)) {
                 $certificate = app(CertificateManager::class)->publish(auth()->user(), $certificate);

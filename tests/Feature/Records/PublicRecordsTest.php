@@ -16,6 +16,8 @@ class PublicRecordsTest extends VideographyTestCase
 {
     private int $refs = 0;
 
+    private int $videoRefs = 0;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -31,7 +33,7 @@ class PublicRecordsTest extends VideographyTestCase
             'reference' => 'JOB-991-'.++$this->refs,
             'internal_notes' => 'staff only note',
             ...$data,
-        ], CarbonImmutable::parse($date));
+        ], null, CarbonImmutable::parse($date)->format('Ymd').str_pad((string) $this->refs, 2, '0', STR_PAD_LEFT));
 
         return $publish ? $manager->publish($this->admin, $certificate) : $certificate;
     }
@@ -44,7 +46,7 @@ class PublicRecordsTest extends VideographyTestCase
             'details' => ['article' => 'Pendant', 'firm_name' => 'Chauhan Sons'],
             'internal_notes' => 'staff only note',
             ...$data,
-        ], CarbonImmutable::parse('2026-08-22'), $code);
+        ], null, $code ?? 'V20260822'.str_pad((string) ++$this->videoRefs, 2, '0', STR_PAD_LEFT));
 
         return $publish ? $manager->publish($this->admin, $item) : $item;
     }

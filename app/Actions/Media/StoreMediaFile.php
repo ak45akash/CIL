@@ -144,7 +144,8 @@ class StoreMediaFile
 
     public static function titleFromFilename(string $name): string
     {
-        $title = Str::of(pathinfo($name, PATHINFO_FILENAME))->replace(['_', '-'], ' ')->squish()->title()->toString();
+        // The uploaded name is the ID the jeweller gave the file; never rename it.
+        $title = basename(trim($name));
 
         return mb_substr($title !== '' ? $title : 'Untitled', 0, 255);
     }

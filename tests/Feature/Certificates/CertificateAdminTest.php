@@ -13,15 +13,14 @@ use Livewire\Livewire;
 
 class CertificateAdminTest extends CertificateTestCase
 {
-    public function test_create_with_generated_code_and_report_file(): void
+    public function test_create_with_the_code_from_the_file_name_and_report_file(): void
     {
-        $pdf = $this->upload($this->pdf('report'), 'report.pdf');
+        $pdf = $this->upload($this->pdf('report'), '2026090901.pdf');
         $this->actingAs($this->staff(StaffRole::CertificateManager));
 
         Livewire::test(CreateCertificate::class)
             ->fillForm([
-                'code_mode' => 'generate',
-                'issue_date' => '2026-09-09',
+                'existing_code' => '2026090901',
                 'details' => ['article' => 'Ring', 'gross_weight' => '4.3'],
                 'report_media_id' => $pdf->id,
             ])
@@ -40,12 +39,12 @@ class CertificateAdminTest extends CertificateTestCase
         $this->actingAs($this->admin);
 
         Livewire::test(CreateCertificate::class)
-            ->fillForm(['code_mode' => 'existing', 'existing_code' => '2026023101'])
+            ->fillForm(['existing_code' => '2026023101'])
             ->call('create')
             ->assertHasFormErrors(['existing_code']);
 
         Livewire::test(CreateCertificate::class)
-            ->fillForm(['code_mode' => 'existing', 'existing_code' => '2022072501', 'details' => ['article' => 'Ring']])
+            ->fillForm(['existing_code' => '2022072501', 'details' => ['article' => 'Ring']])
             ->call('create')
             ->assertHasNoFormErrors();
 
@@ -71,7 +70,7 @@ class CertificateAdminTest extends CertificateTestCase
     public function test_import_page_check_and_import_flow(): void
     {
         $this->actingAs($this->staff(StaffRole::CertificateManager));
-        $file = UploadedFile::fake()->createWithContent('batch.csv', "reference,issue_date,article\nJOB-L1,2026-11-11,Ring\nJOB-L2,2026-11-11,Chain\n");
+        $file = UploadedFile::fake()->createWithContent('batch.csv', "code,reference,issue_date,article\n2026111101,JOB-L1,2026-11-11,Ring\n2026111102,JOB-L2,2026-11-11,Chain\n");
 
         $page = Livewire::test(ImportCertificates::class)
             ->set('data.file', [$file])
@@ -98,5 +97,37 @@ class CertificateAdminTest extends CertificateTestCase
         $media = \App\Models\Media\MediaFile::where('original_filename', 'JOB-1.pdf')->firstOrFail();
         $this->assertFalse($media->is_public);
         $this->assertSame(config('certificates.media_folder'), $media->folder->name);
+        $this->assertSame('JOB-1.pdf', $media->title, 'bulk upload never renames the file');
+    }
+
+    public function test_simple_upload_never_renames_wrong_or_duplicate_file_names_are_refused(): void
+    {
+        app(\App\Support\SiteSettings::class)->save(['certificate_details_enabled' => '0']);
+        $this->actingAs($this->admin);
+
+        // Wrong name: refused with a clear error, no code generated.
+        $wrong = $this->upload($this->pdf('wrong'), 'my-certificate.pdf');
+        Livewire::test(CreateCertificate::class)
+            ->fillForm(['report_media_id' => $wrong->id])
+            ->call('create')
+            ->assertNotified('Certificate not created');
+        $this->assertSame(0, Certificate::count());
+
+        // Correct name: the file name becomes the code, exactly as given.
+        $right = $this->upload($this->pdf('right'), '2027010101.pdf');
+        Livewire::test(CreateCertificate::class)
+            ->fillForm(['report_media_id' => $right->id])
+            ->call('create')
+            ->assertHasNoFormErrors();
+        $this->assertSame('2027010101', Certificate::value('code'));
+        $this->assertSame('2027010101.pdf', $right->fresh()->title);
+
+        // Duplicate name: refused, never renamed to a new code.
+        $duplicate = $this->upload($this->pdf('duplicate'), '2027010101.pdf');
+        Livewire::test(CreateCertificate::class)
+            ->fillForm(['report_media_id' => $duplicate->id])
+            ->call('create')
+            ->assertNotified('Certificate not created');
+        $this->assertSame(1, Certificate::count());
     }
 }

@@ -36,7 +36,7 @@ class VideographyImportTest extends VideographyTestCase
     {
         $video = $this->uploadVideo('VID-1.mp4');
         $csv = $this->header
-            .",VID-1,2026-08-22,published,VID-1.mp4,firm_name,Ring,2022072501,Gold,Chauhan Sons Jewellers,4.300\n"
+            ."V2026082201,VID-1,2026-08-22,published,VID-1.mp4,firm_name,Ring,2022072501,Gold,Chauhan Sons Jewellers,4.300\n"
             ."RING-9,VID-2,,draft,,,Pendant,,,,\n";
 
         $preview = $this->checkCsv($csv);
@@ -58,7 +58,7 @@ class VideographyImportTest extends VideographyTestCase
 
     public function test_reimport_is_idempotent_and_update_mode_merges(): void
     {
-        $csv = $this->header.",VID-5,2026-01-01,,,,Ring,,Gold,,\n";
+        $csv = $this->header."V2026010101,VID-5,2026-01-01,,,,Ring,,Gold,,\n";
         $this->importCsv($csv);
         $again = $this->importCsv($csv);
 
@@ -77,12 +77,12 @@ class VideographyImportTest extends VideographyTestCase
         $csv = $this->header
             ."2026082219,,,,,,Ring,,,,\n"          // certificate-style code
             .",,,,,,Ring,,,,\n"                     // no code or id
-            .",VID-E1,,,,colour,Ring,,,,\n"         // unknown hide field
-            .",VID-E2,,published,,,Ring,,,,\n"      // publish without video
-            .",VID-E3,,,missing.mp4,,Ring,,,,\n"    // unknown file
-            .",VID-E4,,,,,Ring,,,,heavy\n"          // not a number
-            .",VID-OK,,,,,Ring,,,,\n"
-            .",VID-OK,,,,,Ring,,,,\n";              // duplicate in file
+            ."V2026010201,VID-E1,,,,colour,Ring,,,,\n"         // unknown hide field
+            ."V2026010202,VID-E2,,published,,,Ring,,,,\n"      // publish without video
+            ."V2026010203,VID-E3,,,missing.mp4,,Ring,,,,\n"    // unknown file
+            ."V2026010204,VID-E4,,,,,Ring,,,,heavy\n"          // not a number
+            ."V2026010205,VID-OK,,,,,Ring,,,,\n"
+            ."V2026010205,VID-OK,,,,,Ring,,,,\n";              // duplicate in file
 
         $run = $this->importCsv($csv);
 
@@ -100,22 +100,22 @@ class VideographyImportTest extends VideographyTestCase
     public function test_admin_create_import_page_and_bulk_upload(): void
     {
         $this->actingAs($this->staff(StaffRole::VideographyManager));
-        $video = $this->uploadVideo();
+        $video = $this->uploadVideo('V2026120101.mp4');
 
         Livewire::test(CreateVideographyItem::class)
-            ->fillForm(['code_mode' => 'generate', 'code_date' => '2026-12-01', 'video_id' => 'VID-X', 'video_media_id' => $video->id,
+            ->fillForm(['video_id' => 'VID-X', 'video_media_id' => $video->id,
                 'details' => ['article' => 'Bangle', 'gross_weight' => '12.5'], 'hidden_fields' => ['gross_weight']])
             ->call('create')
             ->assertHasNoFormErrors();
         $this->assertSame('V2026120101', VideographyItem::where('video_id', 'VID-X')->value('video_code'));
 
         Livewire::test(CreateVideographyItem::class)
-            ->fillForm(['code_mode' => 'manual', 'manual_code' => '2026120101'])
+            ->fillForm(['manual_code' => '2026120101'])
             ->call('create')
             ->assertHasFormErrors(['manual_code']);
 
         Livewire::test(ImportVideography::class)
-            ->set('data.file', [UploadedFile::fake()->createWithContent('v.csv', "video_id,article\nVID-Y,Ring\n")])
+            ->set('data.file', [UploadedFile::fake()->createWithContent('v.csv', "video_code,video_id,article\nV2026111101,VID-Y,Ring\n")])
             ->set('data.mode', 'create')
             ->call('check')
             ->assertSee('Import 1 row(s)')
@@ -128,6 +128,7 @@ class VideographyImportTest extends VideographyTestCase
         $media = \App\Models\Media\MediaFile::where('original_filename', 'VID-Z-poster.jpg')->firstOrFail();
         $this->assertFalse($media->is_public);
         $this->assertSame(config('videography.media_folder'), $media->folder->name);
+        $this->assertSame('VID-Z-poster.jpg', $media->title, 'bulk upload never renames the file');
     }
 
     public function test_certificate_import_page_still_works_after_refactor(): void
@@ -137,7 +138,7 @@ class VideographyImportTest extends VideographyTestCase
         $this->actingAs($this->staff(StaffRole::CertificateManager));
 
         Livewire::test(\App\Filament\Resources\Certificates\Pages\ImportCertificates::class)
-            ->set('data.file', [UploadedFile::fake()->createWithContent('c.csv', "reference,issue_date,article\nJOB-R,2026-11-11,Ring\n")])
+            ->set('data.file', [UploadedFile::fake()->createWithContent('c.csv', "code,reference,issue_date,article\n2026111101,JOB-R,2026-11-11,Ring\n")])
             ->set('data.mode', 'create')
             ->call('check')
             ->assertSee('Import 1 row(s)')

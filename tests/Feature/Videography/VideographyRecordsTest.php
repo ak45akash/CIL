@@ -24,21 +24,23 @@ class VideographyRecordsTest extends VideographyTestCase
             VideographyField::activeFields()->pluck('label')->all(),
         );
 
-        $item = app(VideographyManager::class)->create($this->admin, []);
+        $item = app(VideographyManager::class)->create($this->admin, [], null, 'V2026082201');
         $this->assertSame([], $item->publicDetails(), 'screenshot values are examples, not defaults');
     }
 
-    public function test_codes_are_generated_per_day_and_manual_codes_validated(): void
+    public function test_codes_are_never_generated_the_given_id_is_kept_exactly(): void
     {
         $manager = app(VideographyManager::class);
-        $day = Carbon::parse('2026-08-22');
 
-        $this->assertSame('V2026082201', $manager->create($this->admin, [], $day)->video_code);
-        $this->assertSame('V2026082202', $manager->create($this->admin, [], $day)->video_code);
+        // No code given: refused, never auto-generated or renamed.
+        try {
+            $manager->create($this->admin, [], Carbon::parse('2026-08-22'));
+            $this->fail('a code was generated');
+        } catch (VideoCodeException $e) {
+            $this->assertStringContainsString('never generated or renamed', $e->getMessage());
+        }
 
-        $manager->create($this->admin, [], null, 'v2026082205');
-        $this->assertSame('V2026082206', $manager->create($this->admin, [], $day)->video_code, 'manual codes in the generated format move the sequence on');
-
+        $this->assertSame('V2026082205', $manager->create($this->admin, [], null, 'v2026082205')->video_code);
         $this->assertSame('RING-77', $manager->create($this->admin, [], null, ' ring-77 ')->video_code);
 
         foreach (['2026082219' => '10 digits looks like a certificate code', 'A' => 'too short', 'bad code!' => 'invalid characters', 'RING-77' => 'taken'] as $code => $why) {
@@ -54,17 +56,17 @@ class VideographyRecordsTest extends VideographyTestCase
     public function test_video_id_and_certification_id_are_separate(): void
     {
         $certificate = app(CertificateManager::class)->create($this->admin, ['details' => ['article' => 'Ring']], null, '2022072501');
-        $item = app(VideographyManager::class)->create($this->admin, ['video_id' => '0', 'details' => ['certification_id' => '2022072501']]);
+        $item = app(VideographyManager::class)->create($this->admin, ['video_id' => '0', 'details' => ['certification_id' => '2022072501']], null, 'V2022072501');
 
         $this->assertSame('0', $item->video_id);
         $this->assertSame('2022072501', $item->detail('certification_id'));
         $this->assertTrue($item->matchingCertificate()->is($certificate), 'linked for reference only');
 
-        $other = app(VideographyManager::class)->create($this->admin, ['details' => ['certification_id' => '9999999999']]);
+        $other = app(VideographyManager::class)->create($this->admin, ['details' => ['certification_id' => '9999999999']], null, 'V2022072502');
         $this->assertNull($other->matchingCertificate(), 'no certificate is required');
 
         $this->expectException(ValidationException::class);
-        app(VideographyManager::class)->create($this->admin, ['video_id' => '0']);
+        app(VideographyManager::class)->create($this->admin, ['video_id' => '0'], null, 'V2022072503');
     }
 
     public function test_per_video_visibility_and_field_defaults(): void
@@ -74,7 +76,7 @@ class VideographyRecordsTest extends VideographyTestCase
         $item = app(VideographyManager::class)->create($this->admin, [
             'details' => ['article' => 'Ring', 'firm_name' => 'Chauhan Sons Jewellers', 'certification_lab' => 'CIL INDIA', 'gross_weight' => '4.300'],
             'hidden_fields' => ['firm_name', 'not_a_field'],
-        ]);
+        ], null, 'V2026082301');
 
         $public = collect($item->publicDetails());
         $this->assertSame(['Article', 'Gross Weight'], $public->pluck('label')->all());
@@ -85,7 +87,7 @@ class VideographyRecordsTest extends VideographyTestCase
 
     public function test_disclaimer_defaults_to_site_setting_and_can_be_overridden(): void
     {
-        $item = app(VideographyManager::class)->create($this->admin, []);
+        $item = app(VideographyManager::class)->create($this->admin, [], null, 'V2026082302');
         $this->assertNull($item->disclaimer(), 'nothing shown until CIL approves wording');
 
         app(SiteSettings::class)->save(['videography_disclaimer' => 'Approved default terms.']);
@@ -98,7 +100,7 @@ class VideographyRecordsTest extends VideographyTestCase
     public function test_publishing_requires_a_video_and_tracks_media(): void
     {
         $manager = app(VideographyManager::class);
-        $item = $manager->create($this->admin, ['details' => ['article' => 'Ring']]);
+        $item = $manager->create($this->admin, ['details' => ['article' => 'Ring']], null, 'V2026082303');
 
         try {
             $manager->publish($this->admin, $item);
@@ -124,7 +126,7 @@ class VideographyRecordsTest extends VideographyTestCase
     public function test_code_changes_only_before_first_publication(): void
     {
         $manager = app(VideographyManager::class);
-        $item = $manager->create($this->admin, ['video_media_id' => $this->uploadVideo()->id]);
+        $item = $manager->create($this->admin, ['video_media_id' => $this->uploadVideo()->id], null, 'V2026082304');
 
         $manager->changeCode($this->admin, $item, 'RING-01');
         $this->assertSame('RING-01', $item->fresh()->video_code);
@@ -139,7 +141,7 @@ class VideographyRecordsTest extends VideographyTestCase
     public function test_permissions(): void
     {
         $videographer = $this->staff(StaffRole::VideographyManager);
-        $item = app(VideographyManager::class)->create($videographer, ['video_media_id' => $this->uploadVideo()->id]);
+        $item = app(VideographyManager::class)->create($videographer, ['video_media_id' => $this->uploadVideo()->id], null, 'V2026082305');
         app(VideographyManager::class)->publish($videographer, $item);
 
         $writer = $this->staff(StaffRole::Auditor);
@@ -151,6 +153,6 @@ class VideographyRecordsTest extends VideographyTestCase
         $this->actingAs($this->staff(StaffRole::CertificateManager))->get('/admin/videography')->assertForbidden();
 
         $this->expectException(AuthorizationException::class);
-        app(VideographyManager::class)->create($this->staff(StaffRole::BlogEditor), []);
+        app(VideographyManager::class)->create($this->staff(StaffRole::BlogEditor), [], null, 'V2026082306');
     }
 }

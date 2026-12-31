@@ -10,14 +10,11 @@ use App\Models\Videography\VideographyItem;
 use App\Support\SiteSettings;
 use App\Support\Videography\VideoCode;
 use Filament\Forms\Components\CheckboxList;
-use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
-use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Support\HtmlString;
 
@@ -69,25 +66,12 @@ class VideographyItemForm
 
                 Group::make([
                     Section::make('Video code')->schema([
-                        Radio::make('code_mode')
-                            ->label('Public video code')
-                            ->options(['generate' => 'Generate automatically', 'manual' => 'Enter a code'])
-                            ->default('generate')
-                            ->live()
-                            ->visibleOn('create'),
-                        DatePicker::make('code_date')
-                            ->label('Date for the code')
-                            ->default(now())
-                            ->native(false)
-                            ->displayFormat('d M Y')
-                            ->required(fn (Get $get) => $get('code_mode') !== 'manual')
-                            ->visible(fn (Get $get, string $operation) => $operation === 'create' && $get('code_mode') !== 'manual')
-                            ->helperText('Generated codes look like '.config('videography.code_prefix').now()->format('Ymd').'01.'),
+                        Text::make('The video file name is the video ID (for example V2027010101.mp4). The website never renames files or generates codes. Leave the code empty to use the file name, or enter the code exactly as given.')
+                            ->color('gray')->visibleOn('create'),
                         TextInput::make('manual_code')
-                            ->label('Video code')
+                            ->label('Video code (leave empty to use the file name)')
                             ->maxLength(32)
-                            ->required(fn (Get $get) => $get('code_mode') === 'manual')
-                            ->visible(fn (Get $get, string $operation) => $operation === 'create' && $get('code_mode') === 'manual')
+                            ->visibleOn('create')
                             ->rule(fn () => self::codeRule()),
                         Text::make(fn (?VideographyItem $record) => $record?->video_code)
                             ->size('lg')->weight('bold')->fontFamily('mono')->copyable()->visibleOn('edit'),

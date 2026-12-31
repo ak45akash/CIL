@@ -47,7 +47,7 @@ class CertificateImporter
     public function templateCsv(): string
     {
         $sample = [
-            'code' => '',
+            'code' => now()->format('Ymd').'01',
             'reference' => 'JOB-1001',
             'issue_date' => now()->format('Y-m-d'),
             'status' => 'draft',
@@ -69,9 +69,9 @@ class CertificateImporter
     public function guide(): array
     {
         $guide = [
-            ['code', 'One of code / reference', 'Existing 10-digit code (YYYYMMDDNN), e.g. 2026082219. Leave empty to generate the next code for issue_date.'],
+            ['code', 'For new certificates', 'The 10-digit code (YYYYMMDDNN), e.g. 2026082219 — the same ID as the file name. Codes are never generated or renamed by the website; a new certificate without a code is refused.'],
             ['reference', 'One of code / reference', 'Your own job or reference number. Lets a later import find and update the same record.'],
-            ['issue_date', 'If code is empty', 'Date for a generated code: YYYY-MM-DD or DD/MM/YYYY. If a code is given, it must match the code’s date (or be left empty).'],
+            ['issue_date', 'No', 'YYYY-MM-DD or DD/MM/YYYY. If given, it must match the date in the code (or be left empty).'],
             ['status', 'No', '“draft” (default) or “published”. Publishing needs publish permission.'],
             ['report_file', 'No', 'Exact file name (e.g. JOB-1001.pdf) or media ID of a PDF/image already in the media library. Upload files first with “Upload report files”.'],
             ['image_file', 'No', 'Exact file name or media ID of an item photo in the media library.'],
@@ -260,8 +260,8 @@ class CertificateImporter
             return ['update', null];
         }
 
-        if ($code === '' && $issueDate === null) {
-            throw new RowException('New certificates without a code need an issue_date, so the code can be generated.');
+        if ($code === '') {
+            throw new RowException('New certificates need their code (the file name is the ID, for example 2027010101). Codes are never generated or renamed by the website.');
         }
 
         if ($code !== '' && CertificateCode::isTaken($code)) {
@@ -280,11 +280,11 @@ class CertificateImporter
         $this->manager->clean($data); // validate
 
         if (! $commit) {
-            return ['create', $code === '' ? 'A new code will be generated for '.$issueDate->format('d M Y').'.' : null];
+            return ['create', null];
         }
 
         $certificate = DB::transaction(function () use ($user, $data, $issueDate, $code, $run, $status) {
-            $certificate = $this->manager->create($user, $data, $code === '' ? $issueDate : null, $code ?: null, $run->id);
+            $certificate = $this->manager->create($user, $data, null, $code, $run->id);
             $this->applyStatus($user, $certificate, $status);
 
             return $certificate;

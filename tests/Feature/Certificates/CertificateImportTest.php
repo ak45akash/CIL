@@ -34,7 +34,7 @@ class CertificateImportTest extends CertificateTestCase
         $pdf = $this->upload($this->pdf('JOB-1'), 'JOB-1.pdf');
         $csv = $this->header
             ."2026010103,,2026-01-01,draft,JOB-1.pdf,Ring,Gold,4.300,Chauhan Sons\n"
-            .",JOB-2,15/01/2026,published,,Pendant,Platinum,2.1,\n";
+            ."2026011501,JOB-2,15/01/2026,published,,Pendant,Platinum,2.1,\n";
 
         $preview = $this->checkCsv($csv);
         $this->assertSame([2 => 'create', 3 => 'create'], $this->outcomes($preview), json_encode($preview->row_results));
@@ -50,15 +50,15 @@ class CertificateImportTest extends CertificateTestCase
         $this->assertSame($run->id, $legacy->import_run_id);
         $this->assertTrue($pdf->fresh()->isInUse());
 
-        $generated = Certificate::where('reference', 'JOB-2')->firstOrFail();
-        $this->assertSame('2026011501', $generated->code);
-        $this->assertSame(CertificateStatus::Published, $generated->status);
+        $imported = Certificate::where('reference', 'JOB-2')->firstOrFail();
+        $this->assertSame('2026011501', $imported->code, 'the code in the file is kept exactly');
+        $this->assertSame(CertificateStatus::Published, $imported->status);
         $this->assertDatabaseHas('activity_log', ['event' => 'imported']);
     }
 
     public function test_reimporting_the_same_file_never_duplicates(): void
     {
-        $csv = $this->header.",JOB-7,2026-02-02,,,Ring,,,\n,JOB-8,2026-02-02,,,Bangle,,,\n";
+        $csv = $this->header."2026020201,JOB-7,2026-02-02,,,Ring,,,\n2026020202,JOB-8,2026-02-02,,,Bangle,,,\n";
 
         $this->importCsv($csv);
         $second = $this->importCsv($csv);
@@ -70,7 +70,7 @@ class CertificateImportTest extends CertificateTestCase
 
     public function test_update_mode_changes_existing_and_keeps_blank_cells(): void
     {
-        $this->importCsv($this->header.",JOB-9,2026-03-03,,,Ring,Gold,4.3,\n");
+        $this->importCsv($this->header."2026030301,JOB-9,2026-03-03,,,Ring,Gold,4.3,\n");
         $run = $this->importCsv($this->header.",JOB-9,,,,,White gold,,\n", 'update');
 
         $this->assertSame(1, $run->updated_count);
@@ -85,12 +85,12 @@ class CertificateImportTest extends CertificateTestCase
             ."2026010199x,,,,,Ring,,,\n"            // bad code
             ."2026023001,,,,,Ring,,,\n"             // not a real date
             .",,2026-04-04,,,Ring,,,\n"             // no code or reference
-            .",JOB-A,,,,Ring,,,\n"                   // no issue date for generated code
-            .",JOB-B,2026-04-04,,missing.pdf,Ring,,,\n" // unknown file
-            .",JOB-C,2026-04-04,,,Ring,,heavy,\n"     // not a number
-            .",JOB-D,2026-04-04,maybe,,Ring,,,\n"     // bad status
-            .",JOB-E,2026-04-04,,,Ring,,,\n"          // fine
-            .",JOB-E,2026-04-04,,,Ring,,,\n";         // duplicate in file
+            .",JOB-A,2026-04-04,,,Ring,,,\n"          // no code: never generated
+            ."2026040402,JOB-B,2026-04-04,,missing.pdf,Ring,,,\n" // unknown file
+            ."2026040403,JOB-C,2026-04-04,,,Ring,,heavy,\n"     // not a number
+            ."2026040404,JOB-D,2026-04-04,maybe,,Ring,,,\n"     // bad status
+            ."2026040405,JOB-E,2026-04-04,,,Ring,,,\n"          // fine
+            ."2026040405,JOB-E,2026-04-04,,,Ring,,,\n";         // duplicate in file
 
         $run = $this->importCsv($csv);
 
@@ -99,7 +99,7 @@ class CertificateImportTest extends CertificateTestCase
         $this->assertSame(1, Certificate::count());
 
         $messages = collect($run->row_results)->pluck('messages')->flatten()->implode(' | ');
-        foreach (['not a valid certificate code', 'real date', 'Add a code or a reference', 'need an issue_date', 'missing.pdf', 'must be a number', '“draft” or “published”', 'same reference appears on row 9'] as $expected) {
+        foreach (['not a valid certificate code', 'real date', 'Add a code or a reference', 'never generated or renamed', 'missing.pdf', 'must be a number', '“draft” or “published”', 'same reference appears on row 9'] as $expected) {
             $this->assertStringContainsString($expected, $messages);
         }
 
@@ -114,7 +114,7 @@ class CertificateImportTest extends CertificateTestCase
         $writer = $this->staff(StaffRole::Auditor);
         $writer->givePermissionTo(['certificates.create', 'certificates.import']);
 
-        $run = $this->importCsv($this->header.",JOB-P,2026-05-05,published,,Ring,,,\n", as: $writer);
+        $run = $this->importCsv($this->header."2026050501,JOB-P,2026-05-05,published,,Ring,,,\n", as: $writer);
 
         $this->assertSame(1, $run->failed_count);
         $this->assertStringContainsString('permission to publish', $run->row_results[0]['messages'][0]);
@@ -132,7 +132,7 @@ class CertificateImportTest extends CertificateTestCase
 
     public function test_excel_quirks_are_handled_and_formulas_neutralised(): void
     {
-        $csv = "\xEF\xBB\xBFreference;issue_date;article\r\nJOB-S;2026-07-07;".mb_convert_encoding('Bracelet – crème', 'Windows-1252', 'UTF-8')."\r\n";
+        $csv = "\xEF\xBB\xBFcode;reference;issue_date;article\r\n2026070701;JOB-S;2026-07-07;".mb_convert_encoding('Bracelet – crème', 'Windows-1252', 'UTF-8')."\r\n";
         $run = $this->importCsv($csv);
 
         $this->assertSame(1, $run->created_count);

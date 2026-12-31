@@ -18,6 +18,8 @@ class PublicApiTest extends VideographyTestCase
 {
     private int $refs = 0;
 
+    private int $videoRefs = 0;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -31,7 +33,7 @@ class PublicApiTest extends VideographyTestCase
         $c = $manager->create($this->admin, [
             'details' => ['article' => 'Ring', 'gross_weight' => '4.3', 'client_name' => 'Secret Jewellers'],
             'reference' => 'JOB-'.++$this->refs, 'internal_notes' => 'staff only note', ...$data,
-        ], CarbonImmutable::parse('2026-08-22'));
+        ], null, '20260822'.str_pad((string) $this->refs, 2, '0', STR_PAD_LEFT));
 
         return $publish ? $manager->publish($this->admin, $c) : $c;
     }
@@ -43,7 +45,7 @@ class PublicApiTest extends VideographyTestCase
             'video_media_id' => $this->uploadVideo()->id,
             'details' => ['article' => 'Pendant', 'firm_name' => 'Chauhan Sons'],
             'internal_notes' => 'staff only note', ...$data,
-        ], CarbonImmutable::parse('2026-08-22'));
+        ], null, 'V20260822'.str_pad((string) ++$this->videoRefs, 2, '0', STR_PAD_LEFT));
 
         return $publish ? $manager->publish($this->admin, $item) : $item;
     }
