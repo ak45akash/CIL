@@ -133,6 +133,7 @@ class VideographyImportTest extends VideographyTestCase
     public function test_certificate_import_page_still_works_after_refactor(): void
     {
         $this->seed(\Database\Seeders\CertificateFieldsSeeder::class);
+        app(\App\Support\SiteSettings::class)->save(['certificate_details_enabled' => '1']);
         $this->actingAs($this->staff(StaffRole::CertificateManager));
 
         Livewire::test(\App\Filament\Resources\Certificates\Pages\ImportCertificates::class)

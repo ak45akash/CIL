@@ -12,8 +12,8 @@ return [
     'daily_overflow' => 'block',
 
     // Bulk CSV import. Imports run in the request, so keep files modest on shared hosting.
-    'import_max_rows' => (int) env('CERTIFICATE_IMPORT_MAX_ROWS', 2000),
-    'import_max_kb' => (int) env('CERTIFICATE_IMPORT_MAX_KB', 5120),
+    'import_max_rows' => (int) env('CERTIFICATE_IMPORT_MAX_ROWS', 10000),
+    'import_max_kb' => (int) env('CERTIFICATE_IMPORT_MAX_KB', 20480),
 
     // Folder used for report files uploaded from the certificates screen.
     'media_folder' => 'Certificate reports',

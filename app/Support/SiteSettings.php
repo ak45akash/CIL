@@ -23,6 +23,7 @@ class SiteSettings
         'enquiry_notify_email' => 'Send new enquiries to (staff email)',
         'videography_disclaimer' => 'Default disclaimer shown under product videos',
         'certificate_terms' => 'Default Terms & Conditions shown beside certificates',
+        'certificate_details_enabled' => 'Certificate details fields and CSV import enabled',
         'social_instagram' => 'Instagram URL',
         'social_facebook' => 'Facebook URL',
         'social_linkedin' => 'LinkedIn URL',
@@ -77,6 +78,12 @@ class SiteSettings
     public function get(string $key): ?string
     {
         return $this->all()[$key] ?? null;
+    }
+
+    /** Certificate details/CSV are opt-in; default is simple file-only upload. */
+    public function certificateDetailsEnabled(): bool
+    {
+        return $this->get('certificate_details_enabled') === '1';
     }
 
     /** @param array<string, ?string> $values */

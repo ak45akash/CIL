@@ -23,6 +23,8 @@ class CertificateForm
 {
     public static function configure(Schema $schema): Schema
     {
+        $detailsEnabled = app(SiteSettings::class)->certificateDetailsEnabled();
+
         return $schema
             ->columns(['default' => 1, 'lg' => 3])
             ->components([
@@ -46,7 +48,7 @@ class CertificateForm
                         ->schema([
                             Textarea::make('internal_notes')->label('Internal notes (never public)')->rows(3)->maxLength(5000),
                         ]),
-                ])->columnSpan(['lg' => 2]),
+                ])->columnSpan(['lg' => 2])->visible($detailsEnabled),
 
                 Group::make([
                     Section::make('Code')->schema([
@@ -59,7 +61,10 @@ class CertificateForm
                             ])
                             ->default('generate')
                             ->live()
-                            ->visibleOn('create'),
+                            ->visible(fn (string $operation) => $operation === 'create' && $detailsEnabled),
+                        Text::make('Just upload the certificate JPEG image or PDF file. The code comes from the file name when it is a valid unused code, otherwise the next code for today is generated automatically.')
+                            ->color('gray')
+                            ->visible(fn (string $operation) => $operation === 'create' && ! $detailsEnabled),
                         DatePicker::make('issue_date')
                             ->label('Issue date')
                             ->default(now())
@@ -67,14 +72,14 @@ class CertificateForm
                             ->native(false)
                             ->displayFormat('d M Y')
                             ->required(fn (Get $get) => $get('code_mode') === 'generate')
-                            ->visible(fn (Get $get, string $operation) => $operation === 'create' && $get('code_mode') !== 'existing')
+                            ->visible(fn (Get $get, string $operation) => $detailsEnabled && $operation === 'create' && $get('code_mode') !== 'existing')
                             ->helperText('The code is the issue date plus the next free number for that day, e.g. 2026082219.'),
                         TextInput::make('existing_code')
                             ->label('Existing code')
                             ->placeholder('YYYYMMDDNN')
                             ->length(10)
                             ->required(fn (Get $get) => $get('code_mode') === 'existing')
-                            ->visible(fn (Get $get, string $operation) => $operation === 'create' && $get('code_mode') === 'existing')
+                            ->visible(fn (Get $get, string $operation) => $detailsEnabled && $operation === 'create' && $get('code_mode') === 'existing')
                             ->rule(fn () => function (string $attribute, $value, \Closure $fail) {
                                 if (blank($value)) {
                                     return;
@@ -97,20 +102,23 @@ class CertificateForm
                             ->label('CIL reference (optional)')
                             ->maxLength(100)
                             ->unique(ignoreRecord: true)
-                            ->helperText('Your own job or reference number. Also lets CSV imports update this record.'),
+                            ->helperText('Your own job or reference number. Also lets CSV imports update this record.')
+                            ->visible($detailsEnabled),
                     ]),
                     Section::make('Report file & image')->schema([
                         MediaPicker::make('report_media_id')
-                            ->label('Report / certificate file')
+                            ->label('Certificate JPEG image or PDF file')
                             ->kinds([MediaKind::Pdf, MediaKind::Image])
-                            ->helperText('Pick from the media library or upload (+). The original is kept unchanged with its checksum.'),
+                            ->required(fn (string $operation) => $operation === 'create' && ! $detailsEnabled)
+                            ->helperText('Upload the certificate file (+). That is all that is needed; it is published straight away.'),
                         Toggle::make('report_public')
                             ->label('Visitors can view and download the report file')
                             ->default(true)
-                            ->helperText('Only while the certificate is published. The file itself stays private in the media library.'),
-                        MediaPicker::make('image_media_id')->label('Item photo (optional)')->kinds([MediaKind::Image]),
+                            ->helperText('Only while the certificate is published. The file itself stays private in the media library.')
+                            ->visible($detailsEnabled),
+                        MediaPicker::make('image_media_id')->label('Item photo (optional)')->kinds([MediaKind::Image])->visible($detailsEnabled),
                     ]),
-                ])->columnSpan(['lg' => 1]),
+                ])->columnSpan(['lg' => $detailsEnabled ? 1 : 3]),
             ]);
     }
 

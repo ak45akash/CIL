@@ -17,6 +17,8 @@ abstract class CertificateTestCase extends MediaTestCase
         parent::setUp();
         Storage::fake('local');
         $this->seed(CertificateFieldsSeeder::class);
+        // These tests exercise the opt-in details/CSV mode.
+        app(\App\Support\SiteSettings::class)->save(['certificate_details_enabled' => '1']);
     }
 
     /** Create an import run from CSV text and check it. */

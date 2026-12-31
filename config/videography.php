@@ -14,8 +14,8 @@ return [
     // Manually entered codes: letters, digits and hyphens only.
     'manual_code_pattern' => '/^[A-Za-z0-9][A-Za-z0-9\-]{2,31}$/',
 
-    'import_max_rows' => (int) env('VIDEOGRAPHY_IMPORT_MAX_ROWS', 2000),
-    'import_max_kb' => (int) env('VIDEOGRAPHY_IMPORT_MAX_KB', 5120),
+    'import_max_rows' => (int) env('VIDEOGRAPHY_IMPORT_MAX_ROWS', 10000),
+    'import_max_kb' => (int) env('VIDEOGRAPHY_IMPORT_MAX_KB', 20480),
 
     'media_folder' => 'Product videos',
 ];

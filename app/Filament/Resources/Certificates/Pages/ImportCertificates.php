@@ -7,6 +7,7 @@ use App\Filament\Resources\Certificates\CertificateResource;
 use App\Models\Certificates\Certificate;
 use App\Models\Imports\ImportRun;
 use App\Support\Certificates\CertificateImporter;
+use App\Support\SiteSettings;
 use Filament\Resources\Pages\Page;
 
 class ImportCertificates extends Page
@@ -41,7 +42,7 @@ class ImportCertificates extends Page
 
     protected function canImport(): bool
     {
-        return auth()->user()?->can('import', Certificate::class) ?? false;
+        return app(SiteSettings::class)->certificateDetailsEnabled() && (auth()->user()?->can('import', Certificate::class) ?? false);
     }
 
     public function templateUrl(): string

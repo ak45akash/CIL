@@ -33,6 +33,35 @@ class AdminAccessTest extends TestCase
         $this->actingAs($user)->get('/admin/profile')->assertOk();
     }
 
+    public function test_certificate_form_is_simple_by_default_and_details_are_opt_in(): void
+    {
+        $admin = User::factory()->withRole(StaffRole::SuperAdmin)->create();
+
+        // Default: only the file upload, no details fields, no CSV import.
+        $this->actingAs($admin)->get('/admin/certificates/create')->assertOk()
+            ->assertSee('Certificate JPEG image or PDF file')
+            ->assertDontSee('Certificate details');
+        $this->actingAs($admin)->get('/admin/certificates')->assertOk()
+            ->assertDontSee('Bulk import (CSV)');
+
+        app(\App\Support\SiteSettings::class)->save(['certificate_details_enabled' => '1']);
+
+        $this->actingAs($admin)->get('/admin/certificates/create')->assertOk()
+            ->assertSee('Certificate details');
+        $this->actingAs($admin)->get('/admin/certificates')->assertOk()
+            ->assertSee('Bulk import (CSV)');
+    }
+
+    public function test_bulk_uploads_allow_many_files_at_once(): void
+    {
+        $field = \App\Filament\Resources\MediaFiles\Actions\MediaUploadFields::file('files', multiple: true);
+
+        $this->assertGreaterThanOrEqual(100, $field->getMaxFiles());
+        $this->assertGreaterThan(3, $field->getMaxParallelUploads());
+        $this->assertGreaterThanOrEqual(10000, config('videography.import_max_rows'));
+        $this->assertGreaterThanOrEqual(10000, config('certificates.import_max_rows'));
+    }
+
     public function test_admin_has_dark_mode_and_a_one_click_theme_toggle(): void
     {
         $user = User::factory()->withRole(StaffRole::BlogEditor)->create();

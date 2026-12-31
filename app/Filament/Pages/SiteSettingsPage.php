@@ -7,6 +7,7 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
@@ -64,6 +65,9 @@ class SiteSettingsPage extends Page
                 ]),
             Section::make('Certificates')
                 ->schema([
+                    Toggle::make('certificate_details_enabled')
+                        ->label('Show certificate details fields and CSV bulk import')
+                        ->helperText('Off (default): adding a certificate is just uploading its JPEG image or PDF file. On: details fields and CSV import also appear in Certificates.'),
                     Textarea::make('certificate_terms')->label('Default Terms & Conditions beside certificates')->rows(12)->maxLength(5000)
                         ->helperText('Shown on the right of every public certificate page. Seeded with the Terms from the old CIL website; individual certificates can override it.'),
                 ]),
