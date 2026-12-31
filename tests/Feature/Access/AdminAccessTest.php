@@ -24,6 +24,15 @@ class AdminAccessTest extends TestCase
         $this->get('/admin/login')->assertOk()->assertSee('images/brand/cil-logo.png');
     }
 
+    public function test_auth_pages_are_available(): void
+    {
+        $this->get('/admin/password-reset/request')->assertOk();
+        $this->get('/admin/register')->assertOk();
+
+        $user = User::factory()->withRole(StaffRole::SuperAdmin)->create();
+        $this->actingAs($user)->get('/admin/profile')->assertOk();
+    }
+
     public function test_admin_has_dark_mode_and_a_one_click_theme_toggle(): void
     {
         $user = User::factory()->withRole(StaffRole::BlogEditor)->create();
