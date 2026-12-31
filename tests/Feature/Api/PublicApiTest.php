@@ -66,7 +66,7 @@ class PublicApiTest extends VideographyTestCase
             ->assertExactJson(['data' => ['query' => $c->code, 'matches' => [[
                 'type' => 'certificate', 'code' => $c->code, 'label' => "Certificate / report {$c->code}",
                 'api_url' => route('api.v1.certificates.show', $c->code),
-                'web_url' => route('records.certificate', $c->code),
+                'web_url' => url('/').'?s='.$c->code, // canonical printed-QR address
             ]]]]);
 
         $this->getJson('/api/v1/search?code=1999010101')->assertOk()->assertJsonPath('data.matches', []);

@@ -42,6 +42,21 @@ class MediaFilesTable
                 TernaryFilter::make('is_public')->label('Visibility')->trueLabel('Public')->falseLabel('Private'),
                 SelectFilter::make('uploaded_by')->label('Uploaded by')
                     ->options(fn () => User::withTrashed()->whereIn('id', MediaFile::withTrashed()->select('uploaded_by'))->orderBy('name')->pluck('name', 'id')),
+                SelectFilter::make('uploaded_month')
+                    ->label('Upload month')
+                    ->options(fn () => MediaFile::withTrashed()
+                        ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as month")
+                        ->distinct()
+                        ->orderByDesc('month')
+                        ->pluck('month')
+                        ->mapWithKeys(fn ($month) => [$month => \Carbon\Carbon::createFromFormat('Y-m', $month)->format('F Y')])
+                        ->all())
+                    ->query(fn (Builder $query, array $data) => $query->when(
+                        $data['value'] ?? null,
+                        fn ($q, $month) => $q
+                            ->whereYear('created_at', substr($month, 0, 4))
+                            ->whereMonth('created_at', substr($month, 5, 2)),
+                    )),
                 Filter::make('uploaded')
                     ->schema([DatePicker::make('from')->label('Uploaded from'), DatePicker::make('until')->label('Uploaded until')])
                     ->query(fn (Builder $query, array $data) => $query

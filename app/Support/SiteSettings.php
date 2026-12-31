@@ -22,10 +22,40 @@ class SiteSettings
         'map_url' => 'Map link (Google Maps)',
         'enquiry_notify_email' => 'Send new enquiries to (staff email)',
         'videography_disclaimer' => 'Default disclaimer shown under product videos',
+        'certificate_terms' => 'Default Terms & Conditions shown beside certificates',
         'social_instagram' => 'Instagram URL',
         'social_facebook' => 'Facebook URL',
         'social_linkedin' => 'LinkedIn URL',
         'social_youtube' => 'YouTube URL',
+        'stat_years' => 'Homepage number: years',
+        'stat_reports' => 'Homepage number: reports produced',
+        'stat_certificates' => 'Homepage number: certificates produced',
+        'stat_customers' => 'Homepage number: happy customers',
+        'hero_slide_2_title' => 'Homepage hero slide 2 heading',
+        'hero_slide_2_intro' => 'Homepage hero slide 2 text',
+        'hero_slide_3_title' => 'Homepage hero slide 3 heading',
+        'hero_slide_3_intro' => 'Homepage hero slide 3 text',
+    ];
+
+    /**
+     * Contact details: address from the archived CIL website (Wayback,
+     * 30 Mar 2025 snapshot); phone and WhatsApp are the old website's number,
+     * confirmed by Akash on 26 Dec 2026 for both. Used only to fill blank settings;
+     * anything staff have entered in the admin always wins.
+     */
+    public const CONTACT_DEFAULTS = [
+        'contact_email' => 'admin@cilindia.in',
+        'contact_phone' => '+91 98787 88318',
+        'contact_whatsapp' => '+91 98787 88318',
+        'contact_address' => 'SCO 54, Second Floor, Sector 23C, Chandigarh, 160022, India',
+    ];
+
+    /** Homepage counter labels, in display order. Values come from settings. */
+    public const STAT_LABELS = [
+        'stat_years' => 'Years and still going',
+        'stat_reports' => 'Reports produced',
+        'stat_certificates' => 'Certificates produced',
+        'stat_customers' => 'Happy customers',
     ];
 
     private const CACHE_KEY = 'site-settings.v1';
@@ -62,6 +92,59 @@ class SiteSettings
         }
 
         Cache::forget(self::CACHE_KEY);
+    }
+
+    /** Fill blank contact settings from CONTACT_DEFAULTS; never overwrite staff entries. */
+    public function fillMissingContactDefaults(): void
+    {
+        $missing = array_filter(
+            self::CONTACT_DEFAULTS,
+            fn (string $key) => blank($this->get($key)),
+            ARRAY_FILTER_USE_KEY,
+        );
+
+        if ($missing) {
+            $this->save($missing);
+        }
+    }
+
+    /** tel: href for the public phone number, or null when unset. */
+    public function phoneHref(): ?string
+    {
+        $phone = $this->get('contact_phone');
+
+        return $phone ? 'tel:'.preg_replace('/[^+\d]/', '', $phone) : null;
+    }
+
+    /** wa.me URL for the WhatsApp number, or null when unset. */
+    public function whatsappUrl(): ?string
+    {
+        $whatsapp = $this->get('contact_whatsapp');
+        $digits = $whatsapp ? preg_replace('/\D/', '', $whatsapp) : '';
+
+        return $digits ? 'https://wa.me/'.$digits : null;
+    }
+
+    /**
+     * Approved homepage counters only: blank or zero values are hidden, so the
+     * site never shows invented numbers. Staff fill these in Site settings
+     * once CIL confirms the real figures.
+     *
+     * @return list<array{value: int, label: string}>
+     */
+    public function stats(): array
+    {
+        $stats = [];
+
+        foreach (self::STAT_LABELS as $key => $label) {
+            $value = (int) preg_replace('/[^0-9]/', '', (string) $this->get($key));
+
+            if ($value > 0) {
+                $stats[] = ['value' => $value, 'label' => $label];
+            }
+        }
+
+        return $stats;
     }
 
     /** @return array<string, string> label => url */

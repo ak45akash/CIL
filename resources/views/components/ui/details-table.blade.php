@@ -14,7 +14,11 @@
                 <tr class="border-b border-line last:border-b-0 odd:bg-paper even:bg-ivory">
                     <th scope="row" class="w-2/5 px-4 py-3 align-top font-medium text-muted sm:px-5">{{ $row['label'] }}</th>
                     <td @class(['px-4 py-3 align-top sm:px-5', 'font-semibold text-gold-deep tabular-nums' => $row['highlight'] ?? false, 'text-charcoal' => ! ($row['highlight'] ?? false)])>
-                        {{ $row['value'] }}
+                        @if (! empty($row['url']))
+                            <a class="link" href="{{ $row['url'] }}">{{ $row['value'] }}</a>
+                        @else
+                            {{ $row['value'] }}
+                        @endif
                     </td>
                 </tr>
             @endforeach

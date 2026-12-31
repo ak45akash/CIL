@@ -83,9 +83,13 @@ Laravel 13 + Filament 5 + Tailwind 4 + Alpine. Spec: `../CIL_India_Updated_Devel
 
 ## Public search and result pages
 
-- `/verify?code=`, `/certificate/{code}`, `/video/{code}` (paths in `config('cil.records')`); `RecordController`.
+- Canonical result address is `/?s=CODE` exactly as printed on QR codes: the page renders there with no
+  redirect. `/verify` is the search page (`?code=` old links redirect to `/?s=CODE`); old
+  `/certificate/{code}` and `/video/{code}` page addresses 301 to `/?s=CODE` (prefixes in
+  `config('cil.records')` remain for file routes). `RecordController` renders, `PageController` serves `/?s=`.
 - `App\Support\Records\RecordLookup` is the only lookup (reuse it for the API): published + not trashed only,
-  certificate aliases 301 to the current code, a code found in both modules shows a choice page.
+  certificate aliases resolve at `/?s=ALIAS` with canonical `/?s=CURRENT`, a code found in both modules
+  shows a choice page (links add `&type=` only to disambiguate).
 - Unknown / draft / archived / deleted all give the same "No matching public record found".
 - Report, item image, video and poster files are served via record routes (`/certificate/{code}/report` etc.),
   so they stay private in the media library. `report_public` controls the report link.

@@ -26,7 +26,7 @@
                                 @switch($label)
                                     @case('Email') <a class="link" href="mailto:{{ $value }}">{{ $value }}</a> @break
                                     @case('Phone') <a class="link" href="tel:{{ preg_replace('/[^+\d]/', '', $value) }}">{{ $value }}</a> @break
-                                    @case('WhatsApp') <a class="link" href="https://wa.me/{{ preg_replace('/\D/', '', $value) }}" target="_blank" rel="noopener noreferrer">{{ $value }}</a> @break
+                                    @case('WhatsApp') <a class="link" href="{{ $settings->whatsappUrl() }}" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a> @break
                                     @default <span class="text-muted">{{ $value }}</span>
                                 @endswitch
                             </dd>

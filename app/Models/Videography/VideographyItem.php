@@ -93,6 +93,47 @@ class VideographyItem extends Model implements UsesMedia
             ->all();
     }
 
+    /**
+     * Product Details rows exactly as the old cilindia.in video result
+     * showed them: Video ID first, then every active public field in
+     * order (empty values as a dash). Certification ID links to its
+     * report search when a report exists, else shows a dash; the lab
+     * reads CIL INDIA for CIL-certified articles, as on the old site.
+     *
+     * @return list<array{label: string, value: string, highlight?: bool, url?: string}>
+     */
+    public function productDetailsRows(): array
+    {
+        $rows = [['label' => 'Video ID', 'value' => $this->video_code, 'highlight' => true]];
+        $certificationId = $this->detail('certification_id');
+
+        foreach (VideographyField::activeFields() as $field) {
+            if (! $this->showsField($field)) {
+                continue;
+            }
+
+            $value = $this->detail($field->key);
+            $row = ['label' => $field->label, 'value' => '–'];
+
+            if ($field->key === 'certification_id') {
+                if ($value !== null) {
+                    $row['value'] = $value;
+                    $row['url'] = '/?s='.urlencode($value);
+                }
+            } elseif ($field->key === 'certification_lab') {
+                $row['value'] = $value === '1' || ($value === null && $certificationId !== null)
+                    ? 'CIL INDIA'
+                    : ($value ?? '–');
+            } elseif ($value !== null) {
+                $row['value'] = $field->unit && is_numeric($value) ? "{$value} {$field->unit}" : $value;
+            }
+
+            $rows[] = $row;
+        }
+
+        return $rows;
+    }
+
     /** Per-video terms, else the site-wide default disclaimer (if one has been approved). */
     public function disclaimer(): ?string
     {

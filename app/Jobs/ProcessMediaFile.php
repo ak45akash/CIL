@@ -97,7 +97,7 @@ class ProcessMediaFile implements ShouldQueue
         try {
             foreach ($outputs as $output) {
                 $extension = explode('/', $output['mime'])[1];
-                $path = MediaPaths::derivative($media->uuid, $output['variant'], $extension);
+                $path = MediaPaths::derivative($media->uuid, $output['variant'], $extension, $media->created_at);
                 $stream = fopen($output['path'], 'rb');
                 $storage->put($path, $stream);
                 is_resource($stream) && fclose($stream);

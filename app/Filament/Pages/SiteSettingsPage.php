@@ -52,7 +52,7 @@ class SiteSettingsPage extends Page
                 ->schema([
                     TextInput::make('contact_email')->label('Public contact email')->email()->maxLength(191),
                     TextInput::make('contact_phone')->label('Public phone number')->tel()->maxLength(40),
-                    TextInput::make('contact_whatsapp')->label('WhatsApp number')->tel()->maxLength(40)->helperText('International format, e.g. +91 98765 43210'),
+                    TextInput::make('contact_whatsapp')->label('WhatsApp number')->tel()->maxLength(40)->helperText('International format, e.g. +91 98765 43210. Drives the floating WhatsApp button and fee band — currently a dummy number until the real one is supplied.'),
                     TextInput::make('contact_hours')->label('Opening hours')->maxLength(191),
                     Textarea::make('contact_address')->label('Address')->rows(3)->maxLength(500)->columnSpanFull(),
                     TextInput::make('map_url')->label('Map link')->url()->maxLength(500)->columnSpanFull(),
@@ -62,10 +62,32 @@ class SiteSettingsPage extends Page
                     TextInput::make('enquiry_notify_email')->label('Email new enquiries to')->email()->maxLength(191)
                         ->helperText('Optional. Enquiries are always saved in the admin; this also emails a copy once outgoing mail is configured.'),
                 ]),
+            Section::make('Certificates')
+                ->schema([
+                    Textarea::make('certificate_terms')->label('Default Terms & Conditions beside certificates')->rows(12)->maxLength(5000)
+                        ->helperText('Shown on the right of every public certificate page. Seeded with the Terms from the old CIL website; individual certificates can override it.'),
+                ]),
             Section::make('Videography')
                 ->schema([
-                    Textarea::make('videography_disclaimer')->label('Default disclaimer under product videos')->rows(4)->maxLength(2000)
-                        ->helperText('Leave empty until CIL approves the wording. Individual videos can override it.'),
+                    Textarea::make('videography_disclaimer')->label('Default Terms & Conditions under product videos')->rows(12)->maxLength(5000)
+                        ->helperText('Seeded with the video Terms from the old CIL website. Individual videos can override it.'),
+                ]),
+            Section::make('Homepage numbers')
+                ->description('Counters shown on the homepage (years, reports, certificates, customers). Only enter figures CIL has approved — leave a field empty or 0 and that counter is simply not shown. The website never invents numbers.')
+                ->columns(2)
+                ->schema([
+                    TextInput::make('stat_years')->label('Years and still going')->numeric()->minValue(0)->maxValue(200),
+                    TextInput::make('stat_reports')->label('Reports produced')->numeric()->minValue(0),
+                    TextInput::make('stat_certificates')->label('Certificates produced')->numeric()->minValue(0),
+                    TextInput::make('stat_customers')->label('Happy customers')->numeric()->minValue(0),
+                ]),
+            Section::make('Homepage hero slides')
+                ->description('Headlines 2 and 3 of the rotating homepage hero (slide 1 is the Home page hero). Leave empty to use the built-in wording.')
+                ->schema([
+                    TextInput::make('hero_slide_2_title')->label('Slide 2 heading')->maxLength(150),
+                    Textarea::make('hero_slide_2_intro')->label('Slide 2 text')->rows(2)->maxLength(400),
+                    TextInput::make('hero_slide_3_title')->label('Slide 3 heading')->maxLength(150),
+                    Textarea::make('hero_slide_3_intro')->label('Slide 3 text')->rows(2)->maxLength(400),
                 ]),
             Section::make('Social media')
                 ->columns(2)

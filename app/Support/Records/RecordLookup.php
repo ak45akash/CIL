@@ -141,16 +141,17 @@ final class RecordLookup
 
     public static function searchUrl(?string $code = null): string
     {
-        return route('records.search', $code === null ? [] : ['code' => $code]);
+        return $code === null ? route('records.search') : url('/').'?s='.urlencode($code);
     }
 
+    /** The one canonical public address, exactly as printed on QR codes: /?s=CODE. */
     public static function certificateUrl(Certificate $certificate): string
     {
-        return route('records.certificate', $certificate->code);
+        return self::searchUrl($certificate->code);
     }
 
     public static function videoUrl(VideographyItem $item): string
     {
-        return route('records.video', $item->video_code);
+        return self::searchUrl($item->video_code);
     }
 }

@@ -39,7 +39,25 @@ class AdminPanelProvider extends PanelProvider
             ->darkMode()
             ->renderHook(PanelsRenderHook::GLOBAL_SEARCH_BEFORE, fn () => view('filament.topbar.theme-toggle'))
             ->colors([
-                'primary' => Color::hex('#8B6105'),
+                // Antique gold palette matching the public site tokens
+                // (gold #8B6105, highlight #C49A3A, deep #6F4D04). A generated
+                // palette from the hex alone came out bright mustard on buttons.
+                // Filament buttons use 600 (hover 500) and fall back to a lighter
+                // shade if white text fails contrast on either, so 500 stays deep
+                // enough for white text and the button lands on the site gold.
+                'primary' => [
+                    50 => '#FBF6E9',
+                    100 => '#F5EAD0',
+                    200 => '#EAD9AC',
+                    300 => '#DEC07E',
+                    400 => '#C49A3A',
+                    500 => '#7A5606',
+                    600 => '#8B6105',
+                    700 => '#6F4D04',
+                    800 => '#573D05',
+                    900 => '#423005',
+                    950 => '#2A1E03',
+                ],
                 'gray' => Color::Neutral,
             ])
             ->navigationGroups([

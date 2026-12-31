@@ -25,6 +25,33 @@ class MediaStorageTest extends MediaTestCase
         $this->assertStringNotContainsString($media->path, $media->toJson(), 'storage path must never be serialised');
     }
 
+    public function test_uploads_are_sorted_into_year_and_month_folders(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 25));
+
+        $media = $this->upload($this->png(700, 500));
+
+        $this->assertSame("originals/2026/12/{$media->uuid}.png", $media->path);
+        Storage::disk('media')->assertExists($media->path);
+
+        $derivative = $media->derivative('w640');
+        $this->assertSame("derivatives/2026/12/{$media->uuid}/w640.webp", $derivative->path);
+        Storage::disk('media')->assertExists($derivative->path);
+    }
+
+    public function test_media_stored_at_an_old_path_still_serves(): void
+    {
+        $media = $this->upload($this->png(700, 500));
+
+        // Simulate a pre-existing file from the old layout: move the bytes and
+        // point the record at the old-style path, as staging records already do.
+        $oldPath = 'originals/2025/ab/'.$media->uuid.'.png';
+        Storage::disk('media')->move($media->path, $oldPath);
+        $media->forceFill(['path' => $oldPath])->save();
+
+        $this->get($media->fresh()->publicUrl())->assertOk()->assertHeader('Content-Type', 'image/png');
+    }
+
     public function test_responsive_webp_derivatives_up_to_full_width_without_upscaling(): void
     {
         $media = $this->upload($this->png(1800, 1200));

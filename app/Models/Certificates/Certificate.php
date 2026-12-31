@@ -8,6 +8,7 @@ use App\Filament\Resources\Certificates\CertificateResource;
 use App\Models\Concerns\TracksMediaUsage;
 use App\Models\Media\MediaFile;
 use App\Models\User;
+use App\Support\SiteSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -109,6 +110,16 @@ class Certificate extends Model implements UsesMedia
         return ! $this->trashed() && $this->status === CertificateStatus::Published;
     }
 
+    /**
+     * Terms & Conditions for the public page: this certificate's own wording,
+     * else the site-wide default (if one has been approved). Null when neither
+     * is set — the page then shows a neutral placeholder, never invented terms.
+     */
+    public function termsText(): ?string
+    {
+        return filled($this->terms) ? $this->terms : app(SiteSettings::class)->get('certificate_terms');
+    }
+
     public function summary(): string
     {
         $first = CertificateField::activeFields()->first(fn ($f) => $this->detail($f->key) !== null);
@@ -136,7 +147,7 @@ class Certificate extends Model implements UsesMedia
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()->useLogName('certificates')
-            ->logOnly(['code', 'issue_date', 'reference', 'status', 'details', 'report_media_id', 'image_media_id', 'report_public'])
+            ->logOnly(['code', 'issue_date', 'reference', 'status', 'details', 'report_media_id', 'image_media_id', 'report_public', 'terms'])
             ->logOnlyDirty()->dontLogEmptyChanges();
     }
 }

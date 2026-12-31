@@ -7,6 +7,7 @@ use App\Filament\Forms\Components\MediaPicker;
 use App\Models\Certificates\Certificate;
 use App\Models\Certificates\CertificateField;
 use App\Support\Certificates\CertificateCode;
+use App\Support\SiteSettings;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Textarea;
@@ -30,6 +31,17 @@ class CertificateForm
                         ->description('Fields marked “staff only” never appear on the public page. A Super Admin can change the list under Certificate fields.')
                         ->columns(2)
                         ->schema(self::detailFields()),
+                    Section::make('Terms & Conditions')
+                        ->description('Shown on the right of the public certificate page, beside the certificate itself.')
+                        ->collapsible()
+                        ->schema([
+                            Textarea::make('terms')
+                                ->hiddenLabel()
+                                ->rows(3)
+                                ->maxLength(2000)
+                                ->placeholder(fn () => app(SiteSettings::class)->get('certificate_terms') ?? 'No default Terms & Conditions set yet (System → Site settings).')
+                                ->helperText('Leave empty to use the default Terms & Conditions from Site settings.'),
+                        ]),
                     Section::make('Internal')
                         ->schema([
                             Textarea::make('internal_notes')->label('Internal notes (never public)')->rows(3)->maxLength(5000),

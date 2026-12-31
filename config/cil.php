@@ -20,7 +20,7 @@ return [
     'navigation' => [
         ['label' => 'Home', 'path' => '/'],
         ['label' => 'About', 'path' => '/about'],
-        ['label' => 'Reports & Certifications', 'path' => '/reports-and-certifications'],
+        ['label' => 'Certification', 'path' => '/reports-and-certifications'],
         ['label' => 'Videography', 'path' => '/videography'],
         ['label' => 'Blog', 'path' => '/blog'],
         ['label' => 'Contact', 'path' => '/contact'],
@@ -34,8 +34,10 @@ return [
     'search_enabled' => (bool) env('CIL_SEARCH_ENABLED', false),
 
     'records' => [
-        // Public addresses: /verify, /certificate/{code}, /video/{code}. Printed QR codes will point
-        // at these, so do not change them after launch (add legacy_links redirects instead).
+        // The one canonical public address is /?s=CODE, exactly as printed on QR codes
+        // (already printed, cannot change). /verify is the search page; old
+        // /certificate/{code} and /video/{code} page addresses 301 to /?s=CODE.
+        // The certificate_path/video_path prefixes remain only for record file routes.
         'search_path' => 'verify',
         'certificate_path' => 'certificate',
         'video_path' => 'video',

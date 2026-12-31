@@ -27,6 +27,7 @@ class CertificateResource extends JsonResource
                 'size_bytes' => $report->size_bytes,
             ] : null,
             'image' => $image ? ImagePayload::via($image, fn (string $v) => route('records.certificate.image', [$this->code, $v]), 'Item covered by certificate '.$this->code) : null,
+            'terms' => $this->termsText(),
             'web_url' => RecordLookup::certificateUrl($this->resource),
         ];
     }

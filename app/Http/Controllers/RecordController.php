@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Certificates\Certificate;
 use App\Models\Media\MediaFile;
+use App\Models\Videography\VideographyItem;
 use App\Support\Media\MediaResponder;
 use App\Support\Records\RecordLookup;
 use Illuminate\Http\Request;
@@ -19,7 +21,8 @@ class RecordController extends Controller
 
     public function search(Request $request)
     {
-        $input = $request->query('code');
+        // ?s= is the printed-QR / search-form format; ?code= stays for old links.
+        $input = $request->query('s', $request->query('code'));
         if (! is_string($input) || trim($input) === '') {
             return view('pages.records.search', ['code' => null, 'matches' => [], 'missing' => false]);
         }
@@ -38,19 +41,20 @@ class RecordController extends Controller
         ]);
     }
 
+    /** Old /certificate/{code} addresses go to the one canonical /?s=CODE. */
     public function certificate(string $code)
     {
         $certificate = $this->lookup->certificate($code);
-        if (! $certificate) {
-            return $this->notFound($code);
-        }
 
-        // Old codes (aliases) and untidy input go to the one canonical address.
-        if ($certificate->code !== $code) {
-            return redirect()->to(RecordLookup::certificateUrl($certificate), 301);
-        }
+        return redirect()->to($certificate
+            ? RecordLookup::certificateUrl($certificate)
+            : RecordLookup::searchUrl(RecordLookup::normalise($code)), 301);
+    }
 
-        $certificate->load(['reportMedia', 'imageMedia.derivatives']);
+    /** Render the certificate page at /?s=CODE (no redirect: QR URL stays). */
+    public function renderCertificate(Certificate $certificate)
+    {
+        $certificate->load(['reportMedia.derivatives', 'imageMedia.derivatives']);
 
         return view('pages.records.certificate', [
             'certificate' => $certificate,
@@ -59,13 +63,18 @@ class RecordController extends Controller
         ]);
     }
 
-    public function certificateReport(string $code)
+    public function certificateReport(Request $request, string $code)
     {
         $certificate = $this->lookup->certificate($code);
         $report = $certificate ? $this->lookup->report($certificate) : null;
         abort_if($report === null || $certificate->code !== $code, 404);
 
-        return $this->file($report, 'original');
+        // A photo report is embedded on the result page, so allow its responsive
+        // web copies (?variant=w1024) — the original stays the default/full view.
+        $variant = (string) $request->query('variant', 'original');
+        abort_unless($variant === 'original' || ($report->isImage() && preg_match('/^w\d+$/', $variant) === 1), 404);
+
+        return $this->file($report, $variant);
     }
 
     public function certificateImage(string $code, string $variant)
@@ -77,17 +86,19 @@ class RecordController extends Controller
         return $this->file($image, $variant);
     }
 
+    /** Old /video/{code} addresses go to the one canonical /?s=CODE. */
     public function video(string $code)
     {
         $item = $this->lookup->video($code);
-        if (! $item) {
-            return $this->notFound($code);
-        }
 
-        if ($item->video_code !== $code) {
-            return redirect()->to(RecordLookup::videoUrl($item), 301);
-        }
+        return redirect()->to($item
+            ? RecordLookup::videoUrl($item)
+            : RecordLookup::searchUrl(RecordLookup::normalise($code)), 301);
+    }
 
+    /** Render the video page at /?s=CODE (no redirect: QR URL stays). */
+    public function renderVideo(VideographyItem $item)
+    {
         $item->load(['videoMedia.derivatives', 'posterMedia.derivatives']);
 
         return view('pages.records.video', [

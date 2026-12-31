@@ -23,12 +23,12 @@ class SitePagesTest extends MediaTestCase
 
     public function test_all_pages_render_with_metadata(): void
     {
-        foreach (['/' => 'Diamonds, gemstones and jewellery', '/about' => 'About CIL India', '/reports-and-certifications' => 'How our reports work', '/videography' => 'Jewellery videography', '/contact' => 'Contact CIL India'] as $path => $heading) {
+        foreach (['/' => 'Core to Your Diamond, Gemstones', '/about' => 'About CIL India', '/reports-and-certifications' => 'Diamond, Gemstone & Jewellery Certification', '/videography' => 'GemView & JewelView', '/contact' => 'Quick Service Request'] as $path => $heading) {
             $this->get($path)->assertOk()->assertSee($heading)->assertSee('<link rel="canonical" href="'.url($path === '/' ? '' : $path), false);
         }
 
-        $this->get('/')->assertSee('"@type":"Organization"', false);
-        $this->get('/about')->assertSee('<title>About us | CIL India</title>', false);
+        $this->get('/')->assertSee('"@type":"Organization"', false)->assertSee('"@context":"https://schema.org"', false);
+        $this->get('/about')->assertSee('North India&#039;s First CVD Identification Lab', false);
     }
 
     public function test_seeder_never_overwrites_staff_edits(): void
@@ -103,7 +103,7 @@ class SitePagesTest extends MediaTestCase
             ->call('save')
             ->assertHasNoFormErrors();
 
-        $this->assertSame('Contact CIL India', $page->fresh()->hero_title, 'live page unchanged');
+        $this->assertSame('Quick Service Request', $page->fresh()->hero_title, 'live page unchanged');
         $this->assertSame('Talk to CIL', $page->fresh()->draft['hero_title']);
 
         Livewire::test(EditSitePage::class, ['record' => $page->getRouteKey()])
@@ -118,7 +118,9 @@ class SitePagesTest extends MediaTestCase
         $video = $this->upload($this->png(800, 600));
         $page = SitePage::findByKey('videography');
         $sections = $page->sections;
-        $sections[0]['data']['media_id'] = $video->id;
+        $mediaIndex = collect($sections)->search(fn ($section) => ($section['type'] ?? null) === 'media_text');
+        $this->assertNotFalse($mediaIndex, 'videography page has a media section');
+        $sections[$mediaIndex]['data']['media_id'] = $video->id;
 
         app(SitePageEditor::class)->saveDraft($this->admin, $page, [...$page->editableContent(), 'sections' => $sections]);
 
@@ -166,9 +168,9 @@ class SitePagesTest extends MediaTestCase
 
     public function test_search_box_is_hidden_in_production_until_enabled(): void
     {
-        $this->get('/')->assertSee('id="search"', false);
+        $this->get('/')->assertSee('id="hero-search-code"', false);
 
         $this->app['env'] = 'production';
-        $this->get('/')->assertDontSee('id="search"', false)->assertDontSee('Verify a report');
+        $this->get('/')->assertDontSee('id="hero-search-code"', false)->assertDontSee('Report Verification')->assertDontSee('Certificate Verification');
     }
 }

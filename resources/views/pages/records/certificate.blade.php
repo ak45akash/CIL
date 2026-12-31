@@ -1,12 +1,19 @@
 @php
     /** @var \App\Models\Certificates\Certificate $certificate */
-    $rows = [
-        ['label' => 'Certificate number', 'value' => $certificate->code, 'highlight' => true],
-        ['label' => 'Date of issue', 'value' => $certificate->issue_date?->format('d F Y')],
-        ...$certificate->publicDetails(),
-    ];
+    // The certificate itself goes on the left: the report file when it is
+    // public (PDF embedded, photo shown large), else the item photo.
+    $reportIsPdf = $report?->isPdf() ?? false;
+    $reportIsImage = $report?->isImage() ?? false;
+    $reportVariants = $reportIsImage ? $report->responsiveDerivatives() : collect();
+    $reportFallback = $reportIsImage ? ($report->bestDerivative(1024)?->variant ?? 'original') : null;
     $imageVariants = $image ? $image->responsiveDerivatives() : collect();
     $imageFallback = $image ? ($image->bestDerivative(1024)?->variant ?? 'original') : null;
+
+    // Right side: Terms & Conditions (per-certificate, else site default).
+    // Until CIL approves wording, show a neutral placeholder — no invented terms.
+    $terms = $certificate->termsText();
+    $termsPlaceholder = 'The Terms & Conditions for this certificate will be published here once they are approved by CIL India.'
+        ."\n\n".'Please compare the certificate number and details on this page with your printed report. If anything does not match, please contact CIL India.';
 @endphp
 <x-layouts.site :title="'Certificate '.$certificate->code"
     :description="'Public record of CIL India certificate / report '.$certificate->code.'.'"
@@ -20,36 +27,80 @@
             </x-ui.badge>
             <h1 class="mt-5 text-3xl leading-tight sm:text-4xl">Certificate <span class="tabular-nums">{{ $certificate->code }}</span></h1>
             <p class="mt-4 max-w-2xl text-muted">
-                This record is held by CIL India. Compare these details with your printed report.
+                This record is held by CIL India. Compare the certificate with your printed report.
             </p>
         </div>
     </section>
 
     <section class="container-site py-12 sm:py-16">
-        <div @class(['grid gap-10', 'lg:grid-cols-5' => $image])>
-            <div @class(['lg:col-span-3' => $image, 'max-w-3xl' => ! $image])>
-                <x-ui.details-table :rows="$rows" caption="Report details" />
+        <div class="grid gap-10 lg:grid-cols-5">
+            {{-- Left: the certificate itself. First on mobile too. --}}
+            <div class="lg:col-span-3">
+                @if ($reportIsPdf)
+                    <figure class="overflow-hidden rounded-sm border border-line bg-ivory">
+                        <iframe src="{{ route('records.certificate.report', $certificate->code) }}#view=FitH&toolbar=0&navpanes=0"
+                                title="Certificate {{ $certificate->code }} (PDF)"
+                                loading="lazy"
+                                class="h-[70vh] min-h-[26rem] w-full bg-paper"></iframe>
+                    </figure>
+                @elseif ($reportIsImage)
+                    <figure class="overflow-hidden rounded-sm border border-line bg-ivory">
+                        <img src="{{ route('records.certificate.report', [$certificate->code, 'variant' => $reportFallback]) }}"
+                             @if ($reportVariants->isNotEmpty())
+                                 srcset="{{ $reportVariants->map(fn ($d) => route('records.certificate.report', [$certificate->code, 'variant' => $d->variant]).' '.$d->width.'w')->implode(', ') }}"
+                                 sizes="(min-width: 1024px) 42rem, 100vw"
+                             @endif
+                             @if ($report->width) width="{{ $report->width }}" height="{{ $report->height }}" @endif
+                             alt="{{ $report->alt_text ?: 'Certificate '.$certificate->code }}"
+                             class="h-auto w-full" draggable="false" fetchpriority="high" decoding="async">
+                    </figure>
+                @elseif ($image)
+                    <figure class="overflow-hidden rounded-sm border border-line bg-ivory">
+                        <img src="{{ route('records.certificate.image', [$certificate->code, $imageFallback]) }}"
+                             @if ($imageVariants->isNotEmpty())
+                                 srcset="{{ $imageVariants->map(fn ($d) => route('records.certificate.image', [$certificate->code, $d->variant]).' '.$d->width.'w')->implode(', ') }}"
+                                 sizes="(min-width: 1024px) 42rem, 100vw"
+                             @endif
+                             @if ($image->width) width="{{ $image->width }}" height="{{ $image->height }}" @endif
+                             alt="{{ $image->alt_text ?: 'Item covered by certificate '.$certificate->code }}"
+                             class="h-auto w-full" draggable="false" fetchpriority="high" decoding="async">
+                    </figure>
+                @else
+                    <x-ui.alert tone="info" title="Certificate file not shown online">
+                        The certificate file for this record is not available to view on this page.
+                        The Terms &amp; Conditions on this page are the public record for
+                        certificate {{ $certificate->code }}.
+                    </x-ui.alert>
+                @endif
 
-                @if ($report)
-                    <div class="mt-6 flex flex-wrap gap-3">
-                        <x-ui.button :href="route('records.certificate.report', $certificate->code)" target="_blank" rel="noopener">
-                            View the report{{ $report->isPdf() ? ' (PDF)' : '' }}
-                        </x-ui.button>
-                    </div>
+                @if ($report && $image)
+                    <figure class="mt-8">
+                        <img src="{{ route('records.certificate.image', [$certificate->code, $imageFallback]) }}"
+                             @if ($imageVariants->isNotEmpty())
+                                 srcset="{{ $imageVariants->map(fn ($d) => route('records.certificate.image', [$certificate->code, $d->variant]).' '.$d->width.'w')->implode(', ') }}"
+                                 sizes="(min-width: 1024px) 42rem, 100vw"
+                             @endif
+                             @if ($image->width) width="{{ $image->width }}" height="{{ $image->height }}" @endif
+                             alt="{{ $image->alt_text ?: 'Item covered by certificate '.$certificate->code }}"
+                             class="h-auto w-full rounded-sm border border-line bg-ivory" draggable="false" loading="lazy" decoding="async">
+                        <figcaption class="mt-2 text-sm text-muted">Item covered by this certificate.</figcaption>
+                    </figure>
                 @endif
             </div>
 
-            @if ($image)
-                <figure class="lg:col-span-2">
-                    <img src="{{ route('records.certificate.image', [$certificate->code, $imageFallback]) }}"
-                         @if ($imageVariants->isNotEmpty())
-                             srcset="{{ $imageVariants->map(fn ($d) => route('records.certificate.image', [$certificate->code, $d->variant]).' '.$d->width.'w')->implode(', ') }}"
-                             sizes="(min-width: 1024px) 28rem, 100vw"
-                         @endif
-                         alt="{{ $image->alt_text ?: 'Item covered by certificate '.$certificate->code }}"
-                         class="h-auto w-full rounded-sm border border-line bg-ivory" loading="lazy" decoding="async">
-                </figure>
-            @endif
+            {{-- Right: Terms & Conditions only, as on the old site. --}}
+            <div class="lg:col-span-2">
+                <section aria-labelledby="certificate-terms-heading" class="rounded-sm border border-line bg-ivory p-6 sm:p-7">
+                    <p class="eyebrow">Please read</p>
+                    <h2 id="certificate-terms-heading" class="mt-2 text-2xl leading-tight">Terms &amp; Conditions</h2>
+                    <div class="hairline mt-3"></div>
+                    <div class="mt-4 space-y-3 text-sm leading-relaxed text-charcoal">
+                        @foreach (preg_split('/\R{2,}/', trim($terms ?? $termsPlaceholder)) as $paragraph)
+                            <p>{!! nl2br(e($paragraph)) !!}</p>
+                        @endforeach
+                    </div>
+                </section>
+            </div>
         </div>
 
         <p class="mt-12 text-sm text-muted">

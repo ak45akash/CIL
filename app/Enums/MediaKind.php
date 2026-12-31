@@ -30,10 +30,19 @@ enum MediaKind: string
         return null;
     }
 
-    /** Configured limit, capped by what PHP on this server will actually accept. */
+    /**
+     * Configured limit, capped by what PHP on this server will actually
+     * accept over HTTP. In the console (legacy import, seeders) there is no
+     * HTTP upload, so the php.ini upload caps must not apply — CLI php.ini
+     * often says 2M, which would reject every legacy video/original.
+     */
     public function maxBytes(): int
     {
         $configured = (int) config("media.kinds.{$this->value}.max_mb", 10) * 1024 * 1024;
+
+        if (app()->runningInConsole()) {
+            return $configured;
+        }
 
         return min($configured, self::serverUploadLimitBytes() ?: PHP_INT_MAX);
     }

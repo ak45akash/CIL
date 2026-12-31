@@ -18,7 +18,15 @@
             @endif
         </div>
         <div @class(['lg:order-1' => $left]) data-reveal>
-            @if ($item?->isImage())
+            @if (filled($data['image'] ?? null))
+                <div class="relative overflow-hidden rounded-md" data-mouse-parallax>
+                    <img src="{{ asset($data['image']) }}"
+                         @if (filled($data['image_small'] ?? null)) srcset="{{ asset($data['image_small']) }} 800w, {{ asset($data['image']) }} 1600w" sizes="(min-width: 1024px) 36rem, 100vw" @endif
+                         alt="{{ $data['image_alt'] ?? '' }}" loading="lazy" decoding="async" draggable="false"
+                         class="aspect-[4/3] w-full scale-105 object-cover" data-parallax-depth="8">
+                    <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-black/10 to-transparent" aria-hidden="true"></div>
+                </div>
+            @elseif ($item?->isImage())
                 <x-media.image :media="$item" sizes="(min-width: 1024px) 36rem, 100vw" class="h-auto w-full rounded-sm" />
             @elseif ($item?->isVideo())
                 <x-media.video :media="$item" class="rounded-sm" />

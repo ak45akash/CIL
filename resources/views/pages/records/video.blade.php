@@ -1,10 +1,7 @@
 @php
     /** @var \App\Models\Videography\VideographyItem $item */
-    $rows = [
-        ['label' => 'Video code', 'value' => $item->video_code, 'highlight' => true],
-        ['label' => 'Video ID', 'value' => $item->video_id],
-        ...$item->publicDetails(),
-    ];
+    // Product Details exactly as the old site showed them, nothing extra.
+    $rows = $item->productDetailsRows();
     $disclaimer = $item->disclaimer();
 @endphp
 <x-layouts.site :title="$item->displayTitle().' — product video '.$item->video_code"
@@ -26,7 +23,9 @@
         <div class="grid gap-10 lg:grid-cols-5">
             <div class="lg:col-span-3">
                 @if ($video)
-                    <video controls playsinline preload="metadata"
+                    {{-- Autoplay must start muted (browser rule); controls let the visitor unmute or pause.
+                         preload="auto" because autoplay needs the stream immediately; poster covers the wait. --}}
+                    <video controls controlslist="nodownload" disablepictureinpicture autoplay muted loop playsinline preload="auto" draggable="false"
                            @if ($poster) poster="{{ route('records.video.poster', $item->video_code) }}" @endif
                            @if ($video->width) width="{{ $video->width }}" height="{{ $video->height }}" @endif
                            aria-label="Product video {{ $item->video_code }}"
@@ -38,32 +37,26 @@
                     <x-ui.alert tone="info">The video for this record is not available at the moment.</x-ui.alert>
                 @endif
 
-                @if ($item->description)
-                    <div class="prose-cil mt-8">
-                        @foreach (preg_split('/\R{2,}/', trim($item->description)) as $paragraph)
-                            <p>{!! nl2br(e($paragraph)) !!}</p>
-                        @endforeach
-                    </div>
-                @endif
             </div>
 
             <div class="lg:col-span-2">
-                <x-ui.details-table :rows="$rows" caption="Product details" />
+                <x-ui.details-table :rows="$rows" caption="Product Details" />
+                <p class="mt-3 text-xs leading-relaxed text-muted">*If any article is not Certified from CIL, in that case product details are provided by the submitting client and CIL is not responsible for any discrepancies.</p>
 
-                @if ($certificate)
-                    <p class="mt-4 text-sm text-muted">
-                        A CIL certificate is published under this item's certification ID:
-                        <a class="link" href="{{ \App\Support\Records\RecordLookup::certificateUrl($certificate) }}">certificate {{ $certificate->code }}</a>.
-                    </p>
-                @endif
             </div>
         </div>
 
         @if ($disclaimer)
-            <div class="mt-12 max-w-3xl border-t border-line pt-6 text-sm leading-relaxed text-muted">
-                <h2 class="font-sans text-sm font-semibold text-ink">Terms</h2>
-                <p class="mt-2">{!! nl2br(e($disclaimer)) !!}</p>
-            </div>
+            <section aria-labelledby="video-terms-heading" class="mt-12 max-w-3xl rounded-sm border border-line bg-ivory p-6 sm:p-7">
+                <p class="eyebrow">Please read</p>
+                <h2 id="video-terms-heading" class="mt-2 text-2xl leading-tight">Terms &amp; Conditions</h2>
+                <div class="hairline mt-3"></div>
+                <div class="mt-4 space-y-3 text-sm leading-relaxed text-charcoal">
+                    @foreach (preg_split('/\R{2,}/', trim($disclaimer)) as $paragraph)
+                        <p>{!! nl2br(e($paragraph)) !!}</p>
+                    @endforeach
+                </div>
+            </section>
         @endif
 
         <p class="mt-12 text-sm text-muted">

@@ -21,7 +21,16 @@ use Filament\Support\Icons\Heroicon;
  */
 final class PageSections
 {
-    public const TYPES = ['rich_text', 'features', 'steps', 'media_text', 'sample_documents', 'faq', 'cta', 'verify_search'];
+    public const TYPES = ['rich_text', 'features', 'steps', 'media_text', 'sample_documents', 'faq', 'cta', 'verify_search', 'action_cards', 'marquee', 'stats', 'fee_cta'];
+
+    /** Line icons staff can pick for feature/service cards. */
+    public const ICONS = [
+        'gem' => 'Diamond', 'ring' => 'Jewellery ring', 'eye' => 'Eye (GemView)',
+        'video' => 'Video (JewelView)', 'shield' => 'Shield / trust', 'tag' => 'Price tag',
+        'tool' => 'Tools', 'lab' => 'Laboratory', 'check' => 'Checkmark',
+        'award' => 'Award / ISO', 'doc' => 'Document', 'search' => 'Search', 'send' => 'Send request',
+        'stone' => 'Gemstone', 'phone' => 'Phone', 'chat' => 'Chat / WhatsApp',
+    ];
 
     public static function builder(string $name = 'sections'): Builder
     {
@@ -63,6 +72,12 @@ final class PageSections
                         ->schema([
                             TextInput::make('title')->required()->maxLength(100),
                             Textarea::make('text')->rows(3)->maxLength(500),
+                            Grid::make(3)->schema([
+                                Select::make('icon')->options(self::ICONS)->placeholder('No icon'),
+                                TextInput::make('link_label')->label('Link text')->maxLength(40)->placeholder('Learn more'),
+                                TextInput::make('link_url')->label('Link')->maxLength(500)->rule(self::linkRule())
+                                    ->helperText('A page on this site, e.g. /videography'),
+                            ]),
                         ])
                         ->minItems(1)->maxItems(9)->columns(1)->collapsible()
                         ->itemLabel(fn (array $state) => $state['title'] ?? null),
@@ -90,6 +105,11 @@ final class PageSections
                     ...self::headingFields(intro: false),
                     Textarea::make('text')->rows(5)->maxLength(3000)->helperText('Separate paragraphs with a blank line.'),
                     MediaPicker::make('media_id')->label('Image or video')->kinds([MediaKind::Image, MediaKind::Video]),
+                    Grid::make(2)->schema([
+                        TextInput::make('image')->label('Or site image path')->maxLength(300)->placeholder('images/v4/lab-grading.webp')
+                            ->helperText('A built-in image under public/, used when no library media is picked.'),
+                        TextInput::make('image_alt')->label('Image description (alt text)')->maxLength(200),
+                    ]),
                     Select::make('media_position')->options(['right' => 'Media on the right', 'left' => 'Media on the left'])->default('right')->selectablePlaceholder(false),
                     ...self::buttonFields(),
                 ]),
@@ -139,6 +159,53 @@ final class PageSections
                 ->label('Report / video search box')
                 ->icon(Heroicon::OutlinedMagnifyingGlass)
                 ->schema(self::headingFields()),
+
+            Block::make('action_cards')
+                ->label('Quick request + search cards')
+                ->icon(Heroicon::OutlinedBolt)
+                ->schema([
+                    Grid::make(2)->schema([
+                        TextInput::make('request_heading')->label('Request card heading')->maxLength(80)->placeholder('Quick Service Request'),
+                        TextInput::make('search_heading')->label('Search card heading')->maxLength(80)->placeholder('Search Certificate/Video'),
+                    ]),
+                    Grid::make(2)->schema([
+                        Textarea::make('request_text')->label('Request card text')->rows(2)->maxLength(300),
+                        Textarea::make('search_text')->label('Search card text')->rows(2)->maxLength(300),
+                    ]),
+                    Grid::make(2)->schema([
+                        TextInput::make('request_button_label')->label('Request button')->maxLength(40)->placeholder('Request a service'),
+                        TextInput::make('request_button_url')->label('Request button link')->maxLength(500)->rule(self::linkRule())->placeholder('/contact'),
+                    ]),
+                ]),
+
+            Block::make('marquee')
+                ->label('Scrolling strip')
+                ->icon(Heroicon::OutlinedArrowsRightLeft)
+                ->schema([
+                    Repeater::make('items')
+                        ->label('Words in the strip')
+                        ->schema([TextInput::make('title')->required()->maxLength(60)])
+                        ->minItems(2)->maxItems(12)->collapsible()
+                        ->itemLabel(fn (array $state) => $state['title'] ?? null),
+                ]),
+
+            Block::make('fee_cta')
+                ->label('Fee band (WhatsApp + call from Site settings)')
+                ->icon(Heroicon::OutlinedPhone)
+                ->schema([
+                    ...self::headingFields(),
+                    Grid::make(2)->schema([
+                        TextInput::make('whatsapp_label')->label('WhatsApp button')->maxLength(40)->placeholder('Chat with us on WhatsApp'),
+                        TextInput::make('call_label')->label('Call button')->maxLength(40)->placeholder('Call Us Now'),
+                    ]),
+                ]),
+
+            Block::make('stats')
+                ->label('Homepage numbers (counters)')
+                ->icon(Heroicon::OutlinedChartBar)
+                ->schema([
+                    ...self::headingFields(),
+                ]),
         ];
     }
 

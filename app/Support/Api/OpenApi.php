@@ -109,6 +109,7 @@ final class OpenApi
                 'details' => ['type' => 'array', 'items' => ['$ref' => '#/components/schemas/Detail'], 'description' => 'Public fields only, in display order'],
                 'report' => ['oneOf' => [$obj(['url' => $url, 'mime_type' => $str, 'size_bytes' => ['type' => 'integer']]), ['type' => 'null']], 'description' => 'Null when the report is not public'],
                 'image' => $nullable('Image'),
+                'terms' => $nStr,
                 'web_url' => $url,
             ]),
             'Video' => $obj([

@@ -21,7 +21,7 @@ use Illuminate\Validation\ValidationException;
 class CertificateManager
 {
     /**
-     * @param  array{details?: array, reference?: ?string, report_media_id?: ?int, image_media_id?: ?int, report_public?: bool, internal_notes?: ?string}  $data
+     * @param  array{details?: array, reference?: ?string, report_media_id?: ?int, image_media_id?: ?int, report_public?: bool, terms?: ?string, internal_notes?: ?string}  $data
      * @param  string|null  $existingCode  enter a legacy/pre-printed code instead of generating one
      */
     public function create(User $actor, array $data, ?CarbonInterface $issueDate = null, ?string $existingCode = null, ?int $importRunId = null): Certificate
@@ -180,7 +180,7 @@ class CertificateManager
             $clean['details'] = $details;
         }
 
-        foreach (['reference', 'report_media_id', 'image_media_id', 'report_public', 'internal_notes'] as $key) {
+        foreach (['reference', 'report_media_id', 'image_media_id', 'report_public', 'terms', 'internal_notes'] as $key) {
             if (array_key_exists($key, $data)) {
                 $value = is_string($data[$key]) ? trim($data[$key]) : $data[$key];
                 $clean[$key] = ($value === '' || $value === null) ? null : $value; // keep "0"
@@ -189,6 +189,10 @@ class CertificateManager
 
         if (array_key_exists('report_public', $clean)) {
             $clean['report_public'] = (bool) $clean['report_public'];
+        }
+
+        if (isset($clean['terms']) && mb_strlen($clean['terms']) > 2000) {
+            throw ValidationException::withMessages(['terms' => 'Terms & Conditions must be 2000 characters or fewer.']);
         }
 
         return $clean;

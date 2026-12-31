@@ -98,7 +98,8 @@ class ContactAndSettingsTest extends MediaTestCase
 
     public function test_settings_drive_public_contact_details(): void
     {
-        $this->get('/')->assertDontSee('mailto:');
+        // Archived defaults are seeded; staff can change them in settings.
+        $this->get('/')->assertSee('mailto:admin@cilindia.in', false);
 
         $this->actingAs($this->admin);
         Livewire::test(SiteSettingsPage::class)

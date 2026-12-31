@@ -4,7 +4,7 @@
 @endphp
 <x-layouts.site title="Verify a report or product video" :noindex="$code !== null || $missing"
     description="Check a CIL India certificate, report or product video using the number printed on it."
-    :canonical="route('records.search')">
+    :canonical="$code ? \App\Support\Records\RecordLookup::searchUrl($code) : route('records.search')">
     <section class="relative overflow-hidden border-b border-line bg-ivory">
         <x-site.facets class="pointer-events-none absolute -right-24 -top-10 hidden w-[26rem] text-gold-highlight/40 opacity-60 md:block" />
         <div class="container-site relative py-16 sm:py-24">
@@ -26,7 +26,7 @@
                 <ul class="mt-6 grid max-w-xl gap-3">
                     @foreach ($matches as $match)
                         <li>
-                            <a href="{{ $match->url }}" class="flex items-center justify-between gap-4 rounded-sm border border-line px-5 py-4 transition-colors hover:border-gold">
+                            <a href="{{ $match->url }}&type={{ $match->type }}" class="flex items-center justify-between gap-4 rounded-sm border border-line px-5 py-4 transition-colors hover:border-gold">
                                 <span class="font-medium text-ink">{{ $match->label }}</span>
                                 <span aria-hidden="true" class="text-gold">→</span>
                             </a>
