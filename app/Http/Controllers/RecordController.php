@@ -8,6 +8,7 @@ use App\Models\Videography\VideographyItem;
 use App\Support\Media\MediaResponder;
 use App\Support\Records\RecordLookup;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -54,13 +55,48 @@ class RecordController extends Controller
     /** Render the certificate page at /?s=CODE (no redirect: QR URL stays). */
     public function renderCertificate(Certificate $certificate)
     {
+        return $this->certificateView($certificate, preview: false);
+    }
+
+    /** Signed, staff-only preview of an unpublished certificate. */
+    public function previewCertificate(Certificate $certificate)
+    {
+        Gate::authorize('view', $certificate);
+
+        return $this->certificateView($certificate, preview: true);
+    }
+
+    public function previewCertificateReport(Request $request, Certificate $certificate)
+    {
+        Gate::authorize('view', $certificate);
+        $report = $this->lookup->report($certificate);
+        abort_if($report === null, 404);
+
+        $variant = (string) $request->query('variant', 'original');
+        abort_unless($variant === 'original' || ($report->isImage() && preg_match('/^w\d+$/', $variant) === 1), 404);
+
+        return $this->file($report, $variant, private: true);
+    }
+
+    public function previewCertificateImage(Certificate $certificate, string $variant)
+    {
+        Gate::authorize('view', $certificate);
+        $image = $this->lookup->itemImage($certificate);
+        abort_if($image === null, 404);
+
+        return $this->file($image, $variant, private: true);
+    }
+
+    private function certificateView(Certificate $certificate, bool $preview)
+    {
         $certificate->load(['reportMedia.derivatives', 'imageMedia.derivatives']);
 
-        return view('pages.records.certificate', [
+        return response()->view('pages.records.certificate', [
             'certificate' => $certificate,
             'report' => $this->lookup->report($certificate),
             'image' => $this->lookup->itemImage($certificate),
-        ]);
+            'preview' => $preview,
+        ])->header('X-Robots-Tag', 'noindex');
     }
 
     public function certificateReport(Request $request, string $code)
@@ -140,12 +176,17 @@ class RecordController extends Controller
         ], 404);
     }
 
-    private function file(MediaFile $media, string $variant): Response
+    private function file(MediaFile $media, string $variant, bool $private = false): Response
     {
         $response = app(MediaResponder::class)->send($media, $variant, inline: true);
-        // Short public cache: an unpublished record's files must disappear quickly.
-        $response->setPublic();
-        $response->setMaxAge(300);
+        if ($private) {
+            $response->setPrivate();
+            $response->setMaxAge(0);
+        } else {
+            // Short public cache: an unpublished record's files must disappear quickly.
+            $response->setPublic();
+            $response->setMaxAge(300);
+        }
         $response->headers->set('X-Robots-Tag', 'noindex');
 
         return $response;

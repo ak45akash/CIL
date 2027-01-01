@@ -4,6 +4,7 @@ namespace Tests\Feature\Blog;
 
 use App\Enums\BlogPostStatus;
 use App\Models\Blog\BlogPost;
+use Database\Seeders\BlogImages2027Seeder;
 use Database\Seeders\BlogPosts2027Seeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -52,5 +53,31 @@ class BlogPosts2027SeederTest extends TestCase
                 $this->assertNull($post->published_at);
             }
         }
+    }
+
+    public function test_blog_images_seeder_adds_hero_and_inline_images_and_keeps_drafts(): void
+    {
+        $this->seed(BlogPosts2027Seeder::class);
+        $this->seed(BlogImages2027Seeder::class);
+        $this->seed(BlogImages2027Seeder::class);
+
+        $posts = BlogPost::with('featuredMedia')->get();
+        $this->assertCount(10, $posts);
+        $this->assertSame(5, $posts->where('status', BlogPostStatus::Published)->count());
+        $this->assertSame(5, $posts->where('status', BlogPostStatus::Draft)->count());
+
+        foreach ($posts as $post) {
+            $this->assertNotNull($post->featuredMedia, $post->slug.' hero image');
+            $this->assertNotEmpty($post->featuredMedia->alt_text, $post->slug.' hero alt text');
+            $this->assertTrue($post->featuredMedia->is_public);
+            $this->assertNotSame([], \App\Support\Blog\BlogContent::mediaIds($post->body), $post->slug.' inline image');
+            $this->assertSame(1, substr_count(json_encode($post->body), 'library-image'), $post->slug.' inline image added once');
+            $this->assertGreaterThanOrEqual(3, $post->reading_minutes, $post->slug.' has real length');
+        }
+
+        // A published article renders its hero and inline images.
+        $published = $posts->firstWhere('status', BlogPostStatus::Published);
+        $this->get('/blog/'.$published->slug)->assertOk()->assertSee('<img', false);
+        $this->get('/blog')->assertOk()->assertSee('<img', false);
     }
 }

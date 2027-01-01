@@ -115,6 +115,55 @@ class CertificateAdminTest extends CertificateTestCase
             ->exists(), 'delete is recorded in the activity log');
     }
 
+    public function test_list_view_certificate_opens_frontend_and_unpublished_preview_is_staff_only(): void
+    {
+        $manager = app(\App\Actions\Certificates\CertificateManager::class);
+        $report = $this->upload($this->pdf('view'), '2027010301.pdf');
+        $published = $manager->create($this->admin, ['report_media_id' => $report->id, 'report_public' => true], null, '2027010301');
+        $manager->publish($this->admin, $published);
+        $published = $published->fresh();
+
+        $draftReport = $this->upload($this->pdf('draft'), '2027010302.pdf');
+        $draft = $manager->create($this->admin, ['report_media_id' => $draftReport->id, 'report_public' => true], null, '2027010302');
+
+        // Read-only staff see View certificate but never Delete.
+        $this->actingAs($this->staff(StaffRole::Auditor));
+        Livewire::test(ListCertificates::class)
+            ->assertTableActionVisible('viewCertificate', $published)
+            ->assertTableActionVisible('viewCertificate', $draft)
+            ->assertTableActionHidden('delete', $published);
+
+        $this->actingAs($this->admin);
+        $table = \App\Filament\Resources\Certificates\Tables\CertificatesTable::configure(
+            \Filament\Tables\Table::make(new ListCertificates)
+        );
+        $view = collect($table->getRecordActions())->first(fn ($action) => $action->getName() === 'viewCertificate');
+        $this->assertNotNull($view);
+
+        // Published: the customer frontend page (/?s=CODE) in a new tab.
+        $publishedView = $view->record($published);
+        $this->assertSame('View certificate', $publishedView->getLabel());
+        $this->assertStringEndsWith('?s=2027010301', $publishedView->getUrl());
+        $this->assertTrue($publishedView->shouldOpenUrlInNewTab());
+
+        // Unpublished: a signed staff preview of the same frontend page.
+        $previewUrl = $view->record($draft)->getUrl();
+        $this->assertStringContainsString('/certificate-preview/'.$draft->id, $previewUrl);
+        $this->get($previewUrl)->assertOk()->assertSee('Staff preview')->assertSee('2027010302');
+
+        // The preview report file also stays staff-only.
+        $previewReport = \Illuminate\Support\Facades\URL::temporarySignedRoute(
+            'records.certificate.preview.report', now()->addHour(), ['certificate' => $draft->id]
+        );
+        $this->get($previewReport)->assertOk();
+
+        // Customers still cannot see the unpublished certificate.
+        config(['cil.search_enabled' => true]);
+        auth()->logout();
+        $this->get('/?s=2027010302')->assertOk()->assertSee('No data found');
+        $this->get($previewUrl)->assertRedirect();
+    }
+
     public function test_import_page_check_and_import_flow(): void
     {
         $this->actingAs($this->staff(StaffRole::CertificateManager));

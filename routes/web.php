@@ -18,6 +18,15 @@ foreach (config('cil.pages') as $key => $page) {
 }
 Route::get('/page-preview/{page}', [PageController::class, 'preview'])->middleware(['auth', 'signed'])->name('pages.preview');
 
+// Staff-only preview of an unpublished certificate, exactly as the frontend
+// page will look. Published certificates use the public /?s=CODE address.
+Route::middleware(['auth', 'signed'])->controller(RecordController::class)->group(function () {
+    Route::get('/certificate-preview/{certificate:id}', 'previewCertificate')->whereNumber('certificate')->name('records.certificate.preview');
+    Route::get('/certificate-preview/{certificate:id}/report', 'previewCertificateReport')->whereNumber('certificate')->name('records.certificate.preview.report');
+    Route::get('/certificate-preview/{certificate:id}/image/{variant}', 'previewCertificateImage')
+        ->whereNumber('certificate')->where('variant', 'original|w\d+')->name('records.certificate.preview.image');
+});
+
 Route::post('/contact', [ContactController::class, 'store'])->middleware('throttle:contact')->name('contact.store');
 
 // Certificate / video search and result pages (printed QR codes point here).

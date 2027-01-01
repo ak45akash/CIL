@@ -12,18 +12,27 @@
     // Right side: Terms & Conditions (per-certificate, else site default).
     // Until CIL approves wording, show a neutral placeholder — no invented terms.
     $terms = $certificate->termsText();
+    $preview = $preview ?? false;
+    // Staff preview files stay behind signed, login-only routes; the public
+    // page uses the normal record file routes.
+    $reportRoute = fn (?string $variant = null) => $preview
+        ? \Illuminate\Support\Facades\URL::temporarySignedRoute('records.certificate.preview.report', now()->addHour(), array_filter(['certificate' => $certificate->id, 'variant' => $variant]))
+        : route('records.certificate.report', array_filter([$certificate->code, 'variant' => $variant]));
+    $imageRoute = fn (string $variant) => $preview
+        ? \Illuminate\Support\Facades\URL::temporarySignedRoute('records.certificate.preview.image', now()->addHour(), ['certificate' => $certificate->id, 'variant' => $variant])
+        : route('records.certificate.image', [$certificate->code, $variant]);
     $termsPlaceholder = 'The Terms & Conditions for this certificate will be published here once they are approved by CIL India.'
         ."\n\n".'Please compare the certificate number and details on this page with your printed report. If anything does not match, please contact CIL India.';
 @endphp
 <x-layouts.site :title="'Certificate '.$certificate->code"
     :description="'Public record of CIL India certificate / report '.$certificate->code.'.'"
     :canonical="\App\Support\Records\RecordLookup::certificateUrl($certificate)"
-    :noindex="! config('cil.records.index_result_pages')">
+    :noindex="$preview || ! config('cil.records.index_result_pages')">
     <section class="border-b border-line bg-ivory">
         <div class="container-site py-12 sm:py-16">
             <x-ui.badge tone="success">
                 <svg class="size-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0Z" clip-rule="evenodd"/></svg>
-                Record found
+                {{ $preview ? 'Staff preview — not public yet' : 'Record found' }}
             </x-ui.badge>
             <h1 class="mt-5 text-3xl leading-tight sm:text-4xl">Certificate <span class="tabular-nums">{{ $certificate->code }}</span></h1>
             <p class="mt-4 max-w-2xl text-muted">
@@ -38,16 +47,16 @@
             <div class="lg:col-span-3">
                 @if ($reportIsPdf)
                     <figure class="overflow-hidden rounded-sm border border-line bg-ivory">
-                        <iframe src="{{ route('records.certificate.report', $certificate->code) }}#view=FitH&toolbar=0&navpanes=0"
+                        <iframe src="{{ $reportRoute() }}#view=FitH&toolbar=0&navpanes=0"
                                 title="Certificate {{ $certificate->code }} (PDF)"
                                 loading="lazy"
                                 class="h-[70vh] min-h-[26rem] w-full bg-paper"></iframe>
                     </figure>
                 @elseif ($reportIsImage)
                     <figure class="overflow-hidden rounded-sm border border-line bg-ivory">
-                        <img src="{{ route('records.certificate.report', [$certificate->code, 'variant' => $reportFallback]) }}"
+                        <img src="{{ $reportRoute($reportFallback) }}"
                              @if ($reportVariants->isNotEmpty())
-                                 srcset="{{ $reportVariants->map(fn ($d) => route('records.certificate.report', [$certificate->code, 'variant' => $d->variant]).' '.$d->width.'w')->implode(', ') }}"
+                                 srcset="{{ $reportVariants->map(fn ($d) => $reportRoute($d->variant).' '.$d->width.'w')->implode(', ') }}"
                                  sizes="(min-width: 1024px) 42rem, 100vw"
                              @endif
                              @if ($report->width) width="{{ $report->width }}" height="{{ $report->height }}" @endif
@@ -56,9 +65,9 @@
                     </figure>
                 @elseif ($image)
                     <figure class="overflow-hidden rounded-sm border border-line bg-ivory">
-                        <img src="{{ route('records.certificate.image', [$certificate->code, $imageFallback]) }}"
+                        <img src="{{ $imageRoute($imageFallback) }}"
                              @if ($imageVariants->isNotEmpty())
-                                 srcset="{{ $imageVariants->map(fn ($d) => route('records.certificate.image', [$certificate->code, $d->variant]).' '.$d->width.'w')->implode(', ') }}"
+                                 srcset="{{ $imageVariants->map(fn ($d) => $imageRoute($d->variant).' '.$d->width.'w')->implode(', ') }}"
                                  sizes="(min-width: 1024px) 42rem, 100vw"
                              @endif
                              @if ($image->width) width="{{ $image->width }}" height="{{ $image->height }}" @endif
@@ -75,9 +84,9 @@
 
                 @if ($report && $image)
                     <figure class="mt-8">
-                        <img src="{{ route('records.certificate.image', [$certificate->code, $imageFallback]) }}"
+                        <img src="{{ $imageRoute($imageFallback) }}"
                              @if ($imageVariants->isNotEmpty())
-                                 srcset="{{ $imageVariants->map(fn ($d) => route('records.certificate.image', [$certificate->code, $d->variant]).' '.$d->width.'w')->implode(', ') }}"
+                                 srcset="{{ $imageVariants->map(fn ($d) => $imageRoute($d->variant).' '.$d->width.'w')->implode(', ') }}"
                                  sizes="(min-width: 1024px) 42rem, 100vw"
                              @endif
                              @if ($image->width) width="{{ $image->width }}" height="{{ $image->height }}" @endif

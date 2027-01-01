@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Certificates\Tables;
 use App\Actions\Certificates\CertificateManager;
 use App\Enums\CertificateStatus;
 use App\Models\Certificates\Certificate;
+use App\Support\Records\RecordLookup;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -20,6 +21,7 @@ use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\URL;
 
 class CertificatesTable
 {
@@ -77,7 +79,15 @@ class CertificatesTable
                 TrashedFilter::make()->label('Deleted'),
             ])
             ->recordActions([
-                EditAction::make()->label(fn (Certificate $r) => auth()->user()->can('update', $r) ? 'Edit' : 'View'),
+                EditAction::make()->label(fn (Certificate $r) => auth()->user()->can('update', $r) ? 'Edit' : 'Details'),
+                Action::make('viewCertificate')
+                    ->label('View certificate')
+                    ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
+                    ->color('gray')
+                    ->url(fn (Certificate $r) => $r->isPubliclyVisible()
+                        ? RecordLookup::certificateUrl($r)
+                        : URL::temporarySignedRoute('records.certificate.preview', now()->addHour(), ['certificate' => $r->id]), shouldOpenInNewTab: true)
+                    ->visible(fn (Certificate $r) => ! $r->trashed()),
                 DeleteAction::make()
                     ->visible(fn (Certificate $r) => ! $r->trashed() && auth()->user()->can('delete', $r))
                     ->modalHeading(fn (Certificate $r) => "Are you sure you want to delete this certificate ({$r->code})?")
