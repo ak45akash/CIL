@@ -182,8 +182,11 @@ class PackageUpdateChecker
         }
 
         foreach (explode('|', $constraint) as $alternative) {
+            if (trim($alternative) === '') {
+                continue; // "||" between alternatives leaves an empty piece
+            }
             $ok = true;
-            foreach (explode(',', $alternative) as $part) {
+            foreach (preg_split('/[\s,]+/', trim($alternative)) ?: [] as $part) {
                 $part = trim($part);
                 if ($part === '' || $part === '*') {
                     continue;

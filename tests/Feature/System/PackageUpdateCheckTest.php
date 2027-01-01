@@ -145,5 +145,10 @@ class PackageUpdateCheckTest extends BlogTestCase
         $this->assertTrue(PackageUpdateChecker::versionMatches('1.2.3', '*'));
         $this->assertTrue(PackageUpdateChecker::versionMatches('v5.12.1', '5.*'));
         $this->assertFalse(PackageUpdateChecker::versionMatches('v6.0.0', '5.*'));
+        // Real Packagist formats: "||" alternatives and space-separated ranges.
+        $this->assertFalse(PackageUpdateChecker::versionMatches('v8.2.3', '>=4.4.0,<4.4.4||>=5.0.0,<5.0.4'));
+        $this->assertTrue(PackageUpdateChecker::versionMatches('v5.0.2', '>=4.4.0,<4.4.4||>=5.0.0,<5.0.4'));
+        $this->assertFalse(PackageUpdateChecker::versionMatches('3.17.0', '>=3.0.0 <3.8.4|<2.72.6'));
+        $this->assertTrue(PackageUpdateChecker::versionMatches('3.5.0', '>=3.0.0 <3.8.4|<2.72.6'));
     }
 }
