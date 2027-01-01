@@ -21,6 +21,8 @@ class SiteSettings
         'contact_hours' => 'Opening hours',
         'map_url' => 'Map link (Google Maps)',
         'enquiry_notify_email' => 'Send new enquiries to (staff email)',
+        'enquiry_notify_cc' => 'CC new enquiry emails to',
+        'enquiry_notify_bcc' => 'BCC new enquiry emails to',
         'videography_disclaimer' => 'Default disclaimer shown under product videos',
         'certificate_terms' => 'Default Terms & Conditions shown beside certificates',
         'certificate_details_enabled' => 'Certificate details fields and CSV import enabled',

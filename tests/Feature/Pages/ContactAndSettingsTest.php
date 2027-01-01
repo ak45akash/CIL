@@ -91,9 +91,18 @@ class ContactAndSettingsTest extends MediaTestCase
         $this->post('/contact', $this->form());
         Mail::assertNothingSent();
 
-        app(SiteSettings::class)->save(['enquiry_notify_email' => 'office@cil.test']);
+        app(SiteSettings::class)->save([
+            'enquiry_notify_email' => 'office@cil.test',
+            'enquiry_notify_cc' => 'copy@cil.test, second-copy@cil.test',
+            'enquiry_notify_bcc' => 'hidden@cil.test, second-hidden@cil.test',
+        ]);
         $this->post('/contact', $this->form(['name' => 'Second']));
-        Mail::assertSent(EnquiryReceived::class, fn ($mail) => $mail->hasTo('office@cil.test') && $mail->hasReplyTo('asha@example.com'));
+        Mail::assertSent(EnquiryReceived::class, fn ($mail) => $mail->hasTo('office@cil.test')
+            && $mail->hasCc('copy@cil.test')
+            && $mail->hasCc('second-copy@cil.test')
+            && $mail->hasBcc('hidden@cil.test')
+            && $mail->hasBcc('second-hidden@cil.test')
+            && $mail->hasReplyTo('asha@example.com'));
     }
 
     public function test_settings_drive_public_contact_details(): void

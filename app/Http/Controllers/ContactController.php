@@ -44,15 +44,38 @@ class ContactController extends Controller
             'user_agent' => Str::limit((string) $request->userAgent(), 250, ''),
         ])->save();
 
-        if ($to = app(SiteSettings::class)->get('enquiry_notify_email')) {
+        $settings = app(SiteSettings::class);
+
+        if ($to = $settings->get('enquiry_notify_email')) {
             try {
-                Mail::to($to)->send(new EnquiryReceived($enquiry));
+                $mail = Mail::to($to);
+
+                if ($cc = $this->emailList($settings->get('enquiry_notify_cc'))) {
+                    $mail->cc($cc);
+                }
+
+                if ($bcc = $this->emailList($settings->get('enquiry_notify_bcc'))) {
+                    $mail->bcc($bcc);
+                }
+
+                $mail->send(new EnquiryReceived($enquiry));
             } catch (Throwable $e) {
                 report($e); // the enquiry is saved either way
             }
         }
 
         return $this->thanks();
+    }
+
+    /** @return list<string> valid addresses from a comma-separated setting */
+    private function emailList(?string $value): array
+    {
+        return collect(preg_split('/[,\s;]+/', (string) $value) ?: [])
+            ->map(fn (string $email) => trim($email))
+            ->filter(fn (string $email) => filter_var($email, FILTER_VALIDATE_EMAIL) !== false)
+            ->unique()
+            ->values()
+            ->all();
     }
 
     private function looksLikeSpam(ContactRequest $request): bool

@@ -59,9 +59,17 @@ class SiteSettingsPage extends Page
                     TextInput::make('map_url')->label('Map link')->url()->maxLength(500)->columnSpanFull(),
                 ]),
             Section::make('Enquiries')
+                ->columns(2)
                 ->schema([
                     TextInput::make('enquiry_notify_email')->label('Email new enquiries to')->email()->maxLength(191)
-                        ->helperText('Optional. Enquiries are always saved in the admin; this also emails a copy once outgoing mail is configured.'),
+                        ->helperText('Optional. Enquiries are always saved in the admin; this also emails a copy once outgoing mail is configured.')
+                        ->columnSpanFull(),
+                    TextInput::make('enquiry_notify_cc')->label('CC enquiry emails to')->maxLength(500)
+                        ->rule('regex:/^[^@\s,]+@[^@\s,]+\.[^@\s,]+(\s*,\s*[^@\s,]+@[^@\s,]+\.[^@\s,]+)*$/')
+                        ->helperText('Optional copy recipients, visible to the main recipient. Separate multiple addresses with commas.'),
+                    TextInput::make('enquiry_notify_bcc')->label('BCC enquiry emails to')->maxLength(500)
+                        ->rule('regex:/^[^@\s,]+@[^@\s,]+\.[^@\s,]+(\s*,\s*[^@\s,]+@[^@\s,]+\.[^@\s,]+)*$/')
+                        ->helperText('Optional hidden copy recipients. Separate multiple addresses with commas.'),
                 ]),
             Section::make('Certificates')
                 ->schema([
