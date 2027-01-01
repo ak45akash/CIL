@@ -211,4 +211,23 @@ class VideographyRecordsTest extends VideographyTestCase
             ->where('causer_id', $this->admin->id)
             ->exists(), 'delete is recorded in the activity log');
     }
+
+    public function test_oldest_video_is_found_by_admin_search_and_frontend_search(): void
+    {
+        $manager = app(VideographyManager::class);
+        $old = $manager->create($this->admin, [], null, 'V2022072501');
+        $old->forceFill(['status' => VideographyStatus::Published])->save();
+        foreach (range(1, 30) as $i) {
+            $manager->create($this->admin, [], null, 'V20261231'.str_pad((string) $i, 2, '0', STR_PAD_LEFT));
+        }
+        $this->actingAs($this->admin);
+
+        \Livewire\Livewire::test(\App\Filament\Resources\VideographyItems\Pages\ListVideographyItems::class)
+            ->assertSee('All 31 videos are here')
+            ->searchTable('V2022072501')
+            ->assertCanSeeTableRecords([$old]);
+
+        config(['cil.search_enabled' => true]);
+        $this->get('/?s=V2022072501')->assertOk()->assertDontSee('No data found');
+    }
 }

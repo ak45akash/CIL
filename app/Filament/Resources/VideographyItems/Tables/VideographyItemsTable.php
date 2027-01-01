@@ -29,6 +29,8 @@ class VideographyItemsTable
     {
         return $table
             ->defaultSort('created_at', 'desc')
+            ->defaultPaginationPageOption(25)
+            ->paginationPageOptions([10, 25, 50, 100])
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['videoMedia.derivatives', 'posterMedia.derivatives', 'deletionRequester']))
             ->columns([
                 ImageColumn::make('thumbnail')->label('')

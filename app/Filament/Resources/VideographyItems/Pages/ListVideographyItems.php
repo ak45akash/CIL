@@ -19,6 +19,12 @@ class ListVideographyItems extends ListRecords
 {
     protected static string $resource = VideographyItemResource::class;
 
+    public function getSubheading(): ?string
+    {
+        return 'All '.number_format(VideographyItem::count()).' videos are here, newest first. '
+            .'Use the search box to find any code, however old.';
+    }
+
     protected function getHeaderActions(): array
     {
         return [

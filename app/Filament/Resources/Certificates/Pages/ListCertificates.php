@@ -20,6 +20,15 @@ class ListCertificates extends ListRecords
 {
     protected static string $resource = CertificateResource::class;
 
+    public function getSubheading(): ?string
+    {
+        $total = Certificate::count();
+        $oldest = Certificate::min('issue_date');
+
+        return 'All '.number_format($total).' certificates are here'.($oldest ? ', from '.date('d M Y', strtotime($oldest)) : '')
+            .', newest first. Use the search box to find any code, however old.';
+    }
+
     protected function getHeaderActions(): array
     {
         return [

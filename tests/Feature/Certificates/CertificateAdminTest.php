@@ -188,4 +188,32 @@ class CertificateAdminTest extends CertificateTestCase
             ->assertNotified('Certificate not created');
         $this->assertSame(2, Certificate::count());
     }
+
+    public function test_oldest_certificate_is_found_by_admin_search_and_frontend_search(): void
+    {
+        // A legacy record like the imported ones: file held as the item
+        // image, issued years before everything else in the list.
+        $image = $this->upload($this->png(10, 10), '2021102201.jpg');
+        $old = new Certificate;
+        $old->forceFill([
+            'code' => '2021102201', 'status' => CertificateStatus::Published,
+            'issue_date' => '2021-10-22', 'sequence' => 1, 'image_media_id' => $image->id, 'report_public' => true,
+        ])->save();
+        foreach (range(1, 30) as $i) {
+            $new = new Certificate;
+            $new->forceFill([
+                'code' => '20261231'.str_pad((string) $i, 2, '0', STR_PAD_LEFT),
+                'status' => CertificateStatus::Published, 'issue_date' => '2026-12-31', 'sequence' => $i,
+            ])->save();
+        }
+        $this->actingAs($this->admin);
+
+        Livewire::test(ListCertificates::class)
+            ->assertSee('All 31 certificates are here, from 22 Oct 2021')
+            ->searchTable('2021102201')
+            ->assertCanSeeTableRecords([$old]);
+
+        config(['cil.search_enabled' => true]);
+        $this->get('/?s=2021102201')->assertOk()->assertDontSee('No data found');
+    }
 }

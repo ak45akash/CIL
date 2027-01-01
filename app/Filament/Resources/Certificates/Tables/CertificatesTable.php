@@ -27,6 +27,10 @@ class CertificatesTable
     {
         return $table
             ->defaultSort('code', 'desc')
+            // Every record ever issued is in this list, newest first; the
+            // search box finds any old code, however far back it sits.
+            ->defaultPaginationPageOption(25)
+            ->paginationPageOptions([10, 25, 50, 100])
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['reportMedia', 'deletionRequester']))
             ->columns([
                 TextColumn::make('code')
@@ -46,7 +50,10 @@ class CertificatesTable
                         ? trim(($r->deletionRequester?->name ?? 'Staff').' · '.$r->deletion_requested_at->format('d M Y, h:i A'))
                         : null)
                     ->placeholder('—')->toggleable(),
-                IconColumn::make('report_media_id')->label('File')->boolean()->state(fn (Certificate $r) => $r->report_media_id !== null),
+                // Imported legacy certificates keep their file as the item
+                // image, new uploads as the report file: either one counts.
+                IconColumn::make('report_media_id')->label('File')->boolean()
+                    ->state(fn (Certificate $r) => $r->report_media_id !== null || $r->image_media_id !== null),
                 TextColumn::make('updated_at')->label('Updated')->since()->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
@@ -60,7 +67,10 @@ class CertificatesTable
                         ->when($data['until'] ?? null, fn ($q, $d) => $q->whereDate('issue_date', '<=', $d))),
                 TernaryFilter::make('has_file')->label('Report file')
                     ->trueLabel('Has a file')->falseLabel('No file yet')
-                    ->queries(true: fn (Builder $query) => $query->whereNotNull('report_media_id'), false: fn (Builder $query) => $query->whereNull('report_media_id')),
+                    ->queries(
+                        true: fn (Builder $query) => $query->where(fn (Builder $q) => $q->whereNotNull('report_media_id')->orWhereNotNull('image_media_id')),
+                        false: fn (Builder $query) => $query->whereNull('report_media_id')->whereNull('image_media_id'),
+                    ),
                 SelectFilter::make('import_run_id')->label('From import')
                     ->options(fn () => \App\Models\Imports\ImportRun::where('type', 'certificates')->latest()->limit(20)->get()
                         ->mapWithKeys(fn ($r) => [$r->id => "#{$r->id} {$r->original_filename} (".$r->created_at->format('d M').')'])),
