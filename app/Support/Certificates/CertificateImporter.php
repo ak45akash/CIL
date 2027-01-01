@@ -69,9 +69,9 @@ class CertificateImporter
     public function guide(): array
     {
         $guide = [
-            ['code', 'For new certificates', 'The 10-digit code (YYYYMMDDNN), e.g. 2026082219 — the same ID as the file name. Codes are never generated or renamed by the website; a new certificate without a code is refused.'],
+            ['code', 'For new certificates', 'The ID exactly as in the file name, in any format (usually YYYYMMDDNN, e.g. 2026082219). Codes are never generated or renamed by the website; a new certificate without a code is refused.'],
             ['reference', 'One of code / reference', 'Your own job or reference number. Lets a later import find and update the same record.'],
-            ['issue_date', 'No', 'YYYY-MM-DD or DD/MM/YYYY. If given, it must match the date in the code (or be left empty).'],
+            ['issue_date', 'No', 'YYYY-MM-DD or DD/MM/YYYY. For a YYYYMMDDNN code it must match the date in the code; for any other ID it is kept as the issue date.'],
             ['status', 'No', '“draft” (default) or “published”. Publishing needs publish permission.'],
             ['report_file', 'No', 'Exact file name (e.g. JOB-1001.pdf) or media ID of a PDF/image already in the media library. Upload files first with “Upload report files”.'],
             ['image_file', 'No', 'Exact file name or media ID of an item photo in the media library.'],
@@ -205,7 +205,7 @@ class CertificateImporter
         }
 
         if ($code !== '') {
-            CertificateCode::parse($code);
+            CertificateCode::validateName($code);
         }
 
         $issueDate = $this->parseDate($row['issue_date'] ?? '');
@@ -261,14 +261,14 @@ class CertificateImporter
         }
 
         if ($code === '') {
-            throw new RowException('New certificates need their code (the file name is the ID, for example 2027010101). Codes are never generated or renamed by the website.');
+            throw new RowException('New certificates need their code (the file name is the ID, in any format). Codes are never generated or renamed by the website.');
         }
 
         if ($code !== '' && CertificateCode::isTaken($code)) {
             throw new RowException("The code {$code} is already used (possibly as an old code of another certificate).");
         }
 
-        if ($code !== '' && $issueDate && ! $issueDate->isSameDay(CertificateCode::parse($code)['date'])) {
+        if ($code !== '' && $issueDate && CertificateCode::isValid($code) && ! $issueDate->isSameDay(CertificateCode::parse($code)['date'])) {
             throw new RowException("issue_date {$issueDate->format('Y-m-d')} does not match the date in code {$code}.");
         }
 
@@ -284,7 +284,7 @@ class CertificateImporter
         }
 
         $certificate = DB::transaction(function () use ($user, $data, $issueDate, $code, $run, $status) {
-            $certificate = $this->manager->create($user, $data, null, $code, $run->id);
+            $certificate = $this->manager->create($user, $data, $issueDate, $code, $run->id);
             $this->applyStatus($user, $certificate, $status);
 
             return $certificate;

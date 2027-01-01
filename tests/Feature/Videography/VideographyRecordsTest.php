@@ -40,10 +40,14 @@ class VideographyRecordsTest extends VideographyTestCase
             $this->assertStringContainsString('never generated or renamed', $e->getMessage());
         }
 
-        $this->assertSame('V2026082205', $manager->create($this->admin, [], null, 'v2026082205')->video_code);
-        $this->assertSame('RING-77', $manager->create($this->admin, [], null, ' ring-77 ')->video_code);
+        // Any format, kept exactly as given — case and spaces included.
+        $this->assertSame('v2026082205', $manager->create($this->admin, [], null, 'v2026082205')->video_code);
+        $this->assertSame('ring-77', $manager->create($this->admin, [], null, ' ring-77 ')->video_code);
+        $this->assertSame('2026082219', $manager->create($this->admin, [], null, '2026082219')->video_code);
+        $this->assertSame('A', $manager->create($this->admin, [], null, 'A')->video_code);
+        $this->assertSame('bad code!', $manager->create($this->admin, [], null, 'bad code!')->video_code);
 
-        foreach (['2026082219' => '10 digits looks like a certificate code', 'A' => 'too short', 'bad code!' => 'invalid characters', 'RING-77' => 'taken'] as $code => $why) {
+        foreach (['ring-77' => 'taken', 'RING-77' => 'taken in another case'] as $code => $why) {
             try {
                 $manager->create($this->admin, [], null, $code);
                 $this->fail("Accepted {$code} ({$why})");

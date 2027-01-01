@@ -49,13 +49,12 @@ class CertificateForm
 
                 Group::make([
                     Section::make('Code')->schema([
-                        Text::make('Just upload the certificate JPEG image or PDF file. The file name is the certificate ID (for example 2027010101.jpg). The website never renames files or generates codes, so a file with a wrong or duplicate name will be refused.')
+                        Text::make('Just upload the certificate JPEG image or PDF file. The file name is the certificate ID, in whatever format the jeweller gave it. The website never renames files or generates codes; only a duplicate name will be refused.')
                             ->color('gray')
                             ->visible(fn (string $operation) => $operation === 'create' && ! $detailsEnabled),
                         TextInput::make('existing_code')
                             ->label('Certificate code (the file name / ID)')
-                            ->placeholder('YYYYMMDDNN')
-                            ->length(10)
+                            ->maxLength(191)
                             ->required()
                             ->visible(fn (string $operation) => $detailsEnabled && $operation === 'create')
                             ->helperText('The code the jeweller gave this certificate, exactly as in the file name. It is never generated or changed by the website.')
@@ -63,9 +62,7 @@ class CertificateForm
                                 if (blank($value)) {
                                     return;
                                 }
-                                if (! CertificateCode::isValid((string) $value)) {
-                                    $fail('Enter 10 digits: a real date (YYYYMMDD) then a 2-digit number from 01.');
-                                } elseif (CertificateCode::isTaken((string) $value)) {
+                                if (CertificateCode::isTaken((string) $value)) {
                                     $fail('This ID already exists. It will not be renamed; check the file name.');
                                 }
                             }),

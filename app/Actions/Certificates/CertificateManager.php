@@ -32,20 +32,22 @@ class CertificateManager
 
         return DB::transaction(function () use ($actor, $data, $issueDate, $existingCode, $importRunId) {
             if (filled($existingCode)) {
-                $existingCode = trim($existingCode);
-                ['date' => $date, 'sequence' => $sequence] = CertificateCode::parse($existingCode);
+                // The name is the ID, in any format, kept exactly as given.
+                $code = CertificateCode::validateName($existingCode);
+                $parsed = CertificateCode::isValid($code) ? CertificateCode::parse($code) : null;
+                $date = $parsed['date'] ?? $issueDate ?? now();
+                $sequence = $parsed['sequence'] ?? 0;
 
-                if ($issueDate && ! $issueDate->isSameDay($date)) {
-                    throw new CertificateCodeException("The code {$existingCode} is dated ".$date->format('d M Y').', which does not match the issue date '.$issueDate->format('d M Y').'.');
+                if ($parsed && $issueDate && ! $issueDate->isSameDay($date)) {
+                    throw new CertificateCodeException("The code {$code} is dated ".$date->format('d M Y').', which does not match the issue date '.$issueDate->format('d M Y').'.');
                 }
-                if (CertificateCode::isTaken($existingCode)) {
-                    throw new CertificateCodeException("The code {$existingCode} is already used.");
+                if (CertificateCode::isTaken($code)) {
+                    throw new CertificateCodeException("The code {$code} is already used.");
                 }
 
-                $code = $existingCode;
                 CertificateCode::registerExisting($code);
             } else {
-                throw new CertificateCodeException('The file name is the certificate ID. Name the file with its code (YYYYMMDDNN, for example 2027010101.jpg) and upload it again. Codes are never generated or renamed by the website.');
+                throw new CertificateCodeException('The file name is the certificate ID. Upload the file with its ID as the file name. Codes are never generated or renamed by the website.');
             }
 
             $certificate = new Certificate;
@@ -110,8 +112,10 @@ class CertificateManager
             throw new AuthorizationException;
         }
 
-        $newCode = trim($newCode);
-        ['date' => $date, 'sequence' => $sequence] = CertificateCode::parse($newCode);
+        $newCode = CertificateCode::validateName($newCode);
+        $parsed = CertificateCode::isValid($newCode) ? CertificateCode::parse($newCode) : null;
+        $date = $parsed['date'] ?? $certificate->issue_date;
+        $sequence = $parsed['sequence'] ?? 0;
 
         if (CertificateCode::isTaken($newCode)) {
             throw new CertificateCodeException("The code {$newCode} is already used.");

@@ -22,15 +22,23 @@ class CreateCertificate extends CreateRecord
         $existing = $data['existing_code'] ?? null;
 
         if ($simple) {
-            // The file name is the ID. It is never renamed and no code is
-            // generated: a wrong or duplicate name is a clear error.
+            // The file name is the ID, in any format. It is never renamed
+            // and no code is generated: only a duplicate name (or a file
+            // that is not JPEG/PDF) is refused.
             $media = isset($data['report_media_id']) ? MediaFile::find($data['report_media_id']) : null;
             $stem = $media ? pathinfo((string) $media->original_filename, PATHINFO_FILENAME) : '';
 
-            if (! CertificateCode::isValid($stem)) {
+            if ($media && ! in_array($media->mime_type, ['image/jpeg', 'application/pdf'], true)) {
                 Notification::make()->danger()->title('Certificate not created')
-                    ->body('The file name is the certificate ID. Name the file with its code (YYYYMMDDNN, for example 2027010101.jpg) and upload it again. The website never renames files or generates codes.')
+                    ->body('Only a JPEG image or a PDF file can be uploaded as a certificate.')
                     ->persistent()->send();
+                $this->halt();
+            }
+
+            try {
+                $stem = CertificateCode::validateName($stem);
+            } catch (CertificateCodeException $e) {
+                Notification::make()->danger()->title('Certificate not created')->body($e->getMessage())->persistent()->send();
                 $this->halt();
             }
 

@@ -75,8 +75,8 @@ class Certificate extends Model implements UsesMedia
     {
         $code = trim($code);
 
-        return static::where('code', $code)->first()
-            ?? CertificateAlias::where('alias', $code)->first()?->certificate;
+        return static::whereRaw('LOWER(code) = ?', [mb_strtolower($code)])->first()
+            ?? CertificateAlias::whereRaw('LOWER(alias) = ?', [mb_strtolower($code)])->first()?->certificate;
     }
 
     public function detail(string $key): ?string

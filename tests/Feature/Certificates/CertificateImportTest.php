@@ -82,8 +82,8 @@ class CertificateImportTest extends CertificateTestCase
     public function test_row_errors_are_reported_and_other_rows_still_import(): void
     {
         $csv = $this->header
-            ."2026010199x,,,,,Ring,,,\n"            // bad code
-            ."2026023001,,,,,Ring,,,\n"             // not a real date
+            ."2026010199x,,,,,Ring,,,\n"            // free-format code: accepted
+            ."2026023001,,,,,Ring,,,\n"             // not a real date: still accepted as an ID
             .",,2026-04-04,,,Ring,,,\n"             // no code or reference
             .",JOB-A,2026-04-04,,,Ring,,,\n"          // no code: never generated
             ."2026040402,JOB-B,2026-04-04,,missing.pdf,Ring,,,\n" // unknown file
@@ -94,19 +94,19 @@ class CertificateImportTest extends CertificateTestCase
 
         $run = $this->importCsv($csv);
 
-        $this->assertSame(8, $run->failed_count);
-        $this->assertSame(1, $run->created_count);
-        $this->assertSame(1, Certificate::count());
+        $this->assertSame(6, $run->failed_count);
+        $this->assertSame(3, $run->created_count);
+        $this->assertSame(3, Certificate::count());
 
         $messages = collect($run->row_results)->pluck('messages')->flatten()->implode(' | ');
-        foreach (['not a valid certificate code', 'real date', 'Add a code or a reference', 'never generated or renamed', 'missing.pdf', 'must be a number', '“draft” or “published”', 'same reference appears on row 9'] as $expected) {
+        foreach (['Add a code or a reference', 'never generated or renamed', 'missing.pdf', 'must be a number', '“draft” or “published”', 'same reference appears on row 9'] as $expected) {
             $this->assertStringContainsString($expected, $messages);
         }
 
         $errors = $this->actingAs($this->admin)->get(route('admin.imports.errors', $run))->assertOk()->getContent();
         $rows = array_map('str_getcsv', explode("\n", trim(substr($errors, 3))));
         $this->assertSame('import_error', end($rows[0]));
-        $this->assertCount(9, $rows, 'header + 8 failed rows, ready to fix and re-import');
+        $this->assertCount(7, $rows, 'header + 6 failed rows, ready to fix and re-import');
     }
 
     public function test_publishing_through_import_needs_permission(): void

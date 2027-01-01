@@ -46,7 +46,7 @@ final class OpenApi
                 '/certificates/{code}' => ['get' => $this->op('Records', 'A published certificate/report',
                     'Old codes (after a code change) return the record under its current `code`.',
                     ['200' => $this->ok(['$ref' => '#/components/schemas/Certificate']), '404' => $this->err(), '429' => $this->err()],
-                    [$this->path('code', 'Certificate number (YYYYMMDDNN)')],
+                    [$this->path('code', 'Certificate ID (the file name, any format)')],
                 )],
                 '/videography/{code}' => ['get' => $this->op('Records', 'A published product video', null,
                     ['200' => $this->ok(['$ref' => '#/components/schemas/Video']), '404' => $this->err(), '429' => $this->err()],

@@ -57,7 +57,7 @@ class VideographyImporter
     {
         $prefix = config('videography.code_prefix');
         $guide = [
-            ['video_code', 'For new videos', "Public code visitors search for — the same ID as the file name ({$prefix}YYYYMMDDNN). Codes are never generated or renamed by the website; a new video without a code is refused. Letters, digits and hyphens; not 10 digits (that is a certificate code)."],
+            ['video_code', 'For new videos', "Public ID visitors search for — the same ID as the file name, in any format (usually {$prefix}YYYYMMDDNN). Codes are never generated or renamed by the website; a new video without a code is refused."],
             ['video_id', 'One of video_code / video_id', 'CIL’s own Video ID. Separate from the Certification ID. Lets a later import update the same video.'],
             ['code_date', 'No', 'Kept for old files; not used. The code itself carries the date.'],
             ['status', 'No', '“draft” (default) or “published”. Publishing needs publish permission and a video file.'],

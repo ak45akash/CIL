@@ -20,8 +20,8 @@ class CreateVideographyItem extends CreateRecord
         $manual = filled($data['manual_code'] ?? null) ? trim((string) $data['manual_code']) : null;
 
         if ($manual === null) {
-            // The file name is the ID. It is never renamed and no code is
-            // generated: a wrong or duplicate name is a clear error.
+            // The file name is the ID, in any format. It is never renamed
+            // and no code is generated: only a duplicate name is refused.
             $media = isset($data['video_media_id']) ? MediaFile::find($data['video_media_id']) : null;
             $stem = $media ? pathinfo((string) $media->original_filename, PATHINFO_FILENAME) : '';
 
@@ -29,7 +29,7 @@ class CreateVideographyItem extends CreateRecord
                 $manual = VideoCode::validateManual($stem);
             } catch (VideoCodeException) {
                 Notification::make()->danger()->title('Video not created')
-                    ->body('The file name is the video ID. Name the file with its code (for example V2027010101.mp4) or enter the code above, and try again. The website never renames files or generates codes.')
+                    ->body('The file name is the video ID, in whatever format it was given. Enter the code above if the file has no name, and try again. The website never renames files or generates codes.')
                     ->persistent()->send();
                 $this->halt();
             }

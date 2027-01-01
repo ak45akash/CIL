@@ -40,7 +40,7 @@ class VideographyManager
                 $date = $parsed['date'] ?? null;
                 $sequence = $parsed['sequence'] ?? null;
             } else {
-                throw new VideoCodeException('The file name is the video ID. Name the file with its code (for example V2027010101.mp4) or enter the code, and try again. Codes are never generated or renamed by the website.');
+                throw new VideoCodeException('The file name is the video ID. Upload the file with its ID as the file name, or enter the code. Codes are never generated or renamed by the website.');
             }
 
             $item = new VideographyItem;

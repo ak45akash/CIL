@@ -14,7 +14,7 @@ use App\Support\Videography\VideoCode;
  */
 final class RecordLookup
 {
-    public const MAX_LENGTH = 64;
+    public const MAX_LENGTH = 191;
 
     /** Search and result pages are public in production only once CIL_SEARCH_ENABLED is set. */
     public static function isLive(): bool
@@ -39,46 +39,61 @@ final class RecordLookup
 
     public static function isPlausible(string $code): bool
     {
-        return $code !== '' && mb_strlen($code) <= self::MAX_LENGTH && preg_match('/^[A-Z0-9\-]+$/', $code) === 1;
+        return trim($code) !== '' && mb_strlen(trim($code)) <= self::MAX_LENGTH
+            && ! preg_match('/[\/\\\\\x00-\x1F\x7F]/u', $code);
+    }
+
+    /**
+     * Ways the same ID may be typed, best first: exactly as given (names are
+     * kept exactly, spaces and case included), then the old tidy forms so
+     * printed codes typed with spaces/hyphens or in lower case still match.
+     *
+     * @return list<string>
+     */
+    public static function candidates(?string $input): array
+    {
+        $raw = trim((string) $input);
+
+        return array_values(array_unique(array_filter([
+            $raw,
+            self::normalise($raw),
+            strtoupper($raw),
+            preg_replace('/\s+/u', '', $raw),
+        ], fn (string $c) => self::isPlausible($c))));
     }
 
     /** @return list<RecordMatch> */
     public function find(?string $input): array
     {
-        $code = self::normalise($input);
-        if (! self::isPlausible($code)) {
-            return [];
-        }
-
         return array_values(array_filter([
-            ($c = $this->certificate($code)) ? RecordMatch::certificate($c) : null,
-            ($v = $this->video($code)) ? RecordMatch::video($v) : null,
+            ($c = $this->certificate((string) $input)) ? RecordMatch::certificate($c) : null,
+            ($v = $this->video((string) $input)) ? RecordMatch::video($v) : null,
         ]));
     }
 
     /** A published certificate by its current code or an old alias. */
     public function certificate(string $code): ?Certificate
     {
-        $code = self::normalise($code);
-        if (! self::isPlausible($code)) {
-            return null;
+        foreach (self::candidates($code) as $candidate) {
+            $certificate = Certificate::findByCodeOrAlias($candidate);
+            if ($certificate) {
+                return $certificate->isPubliclyVisible() ? $certificate : null;
+            }
         }
 
-        $certificate = Certificate::findByCodeOrAlias($code);
-
-        return $certificate?->isPubliclyVisible() ? $certificate : null;
+        return null;
     }
 
     public function video(string $code): ?VideographyItem
     {
-        $code = VideoCode::normalise(self::normalise($code));
-        if (! self::isPlausible($code)) {
-            return null;
+        foreach (self::candidates($code) as $candidate) {
+            $item = VideographyItem::whereRaw('LOWER(video_code) = ?', [mb_strtolower($candidate)])->first();
+            if ($item) {
+                return $item->isPubliclyVisible() ? $item : null;
+            }
         }
 
-        $item = VideographyItem::where('video_code', $code)->first();
-
-        return $item?->isPubliclyVisible() ? $item : null;
+        return null;
     }
 
     /* Files visitors may open (all served through the record routes, never /media). */

@@ -17,8 +17,9 @@ class RecordController extends Controller
 
     public function search(Request $request): JsonResponse
     {
-        $request->validate(['code' => ['required', 'string', 'max:100']]);
-        $code = RecordLookup::normalise($request->string('code'));
+        $request->validate(['code' => ['required', 'string', 'max:191']]);
+        $raw = trim($request->string('code')->toString());
+        $code = RecordLookup::normalise($raw);
 
         return $this->cached(response()->json(['data' => [
             'query' => mb_substr($code, 0, RecordLookup::MAX_LENGTH),
@@ -30,7 +31,7 @@ class RecordController extends Controller
                     ? route('api.v1.certificates.show', $m->code)
                     : route('api.v1.videography.show', $m->code),
                 'web_url' => $m->url,
-            ], $this->lookup->find($code)),
+            ], $this->lookup->find($raw)),
         ]]));
     }
 

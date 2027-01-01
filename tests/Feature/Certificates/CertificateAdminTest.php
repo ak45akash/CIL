@@ -38,10 +38,12 @@ class CertificateAdminTest extends CertificateTestCase
     {
         $this->actingAs($this->admin);
 
+        // Any format is accepted as the ID now — no YYYYMMDDNN requirement.
         Livewire::test(CreateCertificate::class)
             ->fillForm(['existing_code' => '2026023101'])
             ->call('create')
-            ->assertHasFormErrors(['existing_code']);
+            ->assertHasNoFormErrors();
+        $this->assertTrue(Certificate::where('code', '2026023101')->exists());
 
         Livewire::test(CreateCertificate::class)
             ->fillForm(['existing_code' => '2022072501', 'details' => ['article' => 'Ring']])
@@ -100,34 +102,44 @@ class CertificateAdminTest extends CertificateTestCase
         $this->assertSame('JOB-1.pdf', $media->title, 'bulk upload never renames the file');
     }
 
-    public function test_simple_upload_never_renames_wrong_or_duplicate_file_names_are_refused(): void
+    public function test_simple_upload_never_renames_any_name_is_the_id_duplicate_is_refused(): void
     {
         app(\App\Support\SiteSettings::class)->save(['certificate_details_enabled' => '0']);
         $this->actingAs($this->admin);
 
-        // Wrong name: refused with a clear error, no code generated.
-        $wrong = $this->upload($this->pdf('wrong'), 'my-certificate.pdf');
+        // Any format: the file name becomes the ID, exactly as given.
+        $free = $this->upload($this->pdf('free'), 'my-certificate.pdf');
         Livewire::test(CreateCertificate::class)
-            ->fillForm(['report_media_id' => $wrong->id])
-            ->call('create')
-            ->assertNotified('Certificate not created');
-        $this->assertSame(0, Certificate::count());
-
-        // Correct name: the file name becomes the code, exactly as given.
-        $right = $this->upload($this->pdf('right'), '2027010101.pdf');
-        Livewire::test(CreateCertificate::class)
-            ->fillForm(['report_media_id' => $right->id])
+            ->fillForm(['report_media_id' => $free->id])
             ->call('create')
             ->assertHasNoFormErrors();
-        $this->assertSame('2027010101', Certificate::value('code'));
-        $this->assertSame('2027010101.pdf', $right->fresh()->title);
+        $this->assertSame('my-certificate', Certificate::value('code'));
+        $this->assertSame('my-certificate.pdf', $free->fresh()->title);
+
+        // Spaces and case are kept exactly, and search finds it as typed.
+        $spaced = $this->upload($this->pdf('spaced'), 'Gold Ring 01.pdf');
+        Livewire::test(CreateCertificate::class)
+            ->fillForm(['report_media_id' => $spaced->id])
+            ->call('create')
+            ->assertHasNoFormErrors();
+        $this->assertTrue(Certificate::where('code', 'Gold Ring 01')->exists());
+        config(['cil.search_enabled' => true]);
+        $this->get('/?s='.urlencode('Gold Ring 01'))->assertOk()->assertSee('Gold Ring 01');
 
         // Duplicate name: refused, never renamed to a new code.
-        $duplicate = $this->upload($this->pdf('duplicate'), '2027010101.pdf');
+        $duplicate = $this->upload($this->pdf('duplicate'), 'my-certificate.pdf');
         Livewire::test(CreateCertificate::class)
             ->fillForm(['report_media_id' => $duplicate->id])
             ->call('create')
             ->assertNotified('Certificate not created');
-        $this->assertSame(1, Certificate::count());
+        $this->assertSame(2, Certificate::count());
+
+        // Wrong file type (PNG, not JPEG/PDF): refused.
+        $png = $this->upload($this->png(10, 10), 'png-cert.png');
+        Livewire::test(CreateCertificate::class)
+            ->fillForm(['report_media_id' => $png->id])
+            ->call('create')
+            ->assertNotified('Certificate not created');
+        $this->assertSame(2, Certificate::count());
     }
 }

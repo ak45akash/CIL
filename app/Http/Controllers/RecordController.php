@@ -27,7 +27,7 @@ class RecordController extends Controller
             return view('pages.records.search', ['code' => null, 'matches' => [], 'missing' => false]);
         }
 
-        $code = RecordLookup::normalise($input);
+        $code = trim($input);
         $matches = $this->lookup->find($code);
 
         if (count($matches) === 1) {
@@ -67,7 +67,7 @@ class RecordController extends Controller
     {
         $certificate = $this->lookup->certificate($code);
         $report = $certificate ? $this->lookup->report($certificate) : null;
-        abort_if($report === null || $certificate->code !== $code, 404);
+        abort_if($report === null || mb_strtolower($certificate->code) !== mb_strtolower($code), 404);
 
         // A photo report is embedded on the result page, so allow its responsive
         // web copies (?variant=w1024) — the original stays the default/full view.
@@ -81,7 +81,7 @@ class RecordController extends Controller
     {
         $certificate = $this->lookup->certificate($code);
         $image = $certificate ? $this->lookup->itemImage($certificate) : null;
-        abort_if($image === null || $certificate->code !== $code, 404);
+        abort_if($image === null || mb_strtolower($certificate->code) !== mb_strtolower($code), 404);
 
         return $this->file($image, $variant);
     }
@@ -113,7 +113,7 @@ class RecordController extends Controller
     {
         $item = $this->lookup->video($code);
         $video = $item ? $this->lookup->videoFile($item) : null;
-        abort_if($video === null || $item->video_code !== $code, 404);
+        abort_if($video === null || mb_strtolower($item->video_code) !== mb_strtolower($code), 404);
 
         return $this->file($video, 'original');
     }
@@ -121,7 +121,7 @@ class RecordController extends Controller
     public function videoPoster(string $code)
     {
         $item = $this->lookup->video($code);
-        $poster = $item && $item->video_code === $code ? $this->lookup->poster($item) : null;
+        $poster = $item && mb_strtolower($item->video_code) === mb_strtolower($code) ? $this->lookup->poster($item) : null;
         abort_if($poster === null, 404);
 
         return $this->file(...$poster);

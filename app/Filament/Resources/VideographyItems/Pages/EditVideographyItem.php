@@ -95,7 +95,7 @@ class EditVideographyItem extends EditRecord
                     ->icon(Heroicon::OutlinedPencilSquare)
                     ->visible(fn (VideographyItem $record) => auth()->user()->can('changeCode', $record))
                     ->modalDescription('Only possible before the video is first published, so no shared links break.')
-                    ->schema([TextInput::make('code')->label('New video code')->required()->maxLength(32)->rule(VideographyItemForm::codeRule())])
+                    ->schema([TextInput::make('code')->label('New video code')->required()->maxLength(191)->rule(VideographyItemForm::codeRule())])
                     ->action(function (VideographyItem $record, array $data) use ($manager) {
                         $code = \App\Support\Videography\VideoCode::normalise($data['code']);
                         $this->run(fn () => $manager->changeCode(auth()->user(), $record, $code), "Code changed to {$code}", redirectTo: $code);

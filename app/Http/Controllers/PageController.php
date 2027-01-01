@@ -34,7 +34,9 @@ class PageController extends Controller
         abort_if(RateLimiter::tooManyAttempts($limitKey, 30), 429);
         RateLimiter::hit($limitKey, 60);
 
-        $code = RecordLookup::normalise($input);
+        // IDs are file names kept exactly (spaces/case included): search
+        // with the raw input; RecordLookup also tries the old tidy forms.
+        $code = trim($input);
         $matches = app(RecordLookup::class)->find($code);
 
         // Only needed if one code exists as both certificate and video (the

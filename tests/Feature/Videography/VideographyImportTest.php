@@ -75,7 +75,7 @@ class VideographyImportTest extends VideographyTestCase
     public function test_row_errors(): void
     {
         $csv = $this->header
-            ."2026082219,,,,,,Ring,,,,\n"          // certificate-style code
+            ."2026082219,,,,,,Ring,,,,\n"          // any format ID: accepted
             .",,,,,,Ring,,,,\n"                     // no code or id
             ."V2026010201,VID-E1,,,,colour,Ring,,,,\n"         // unknown hide field
             ."V2026010202,VID-E2,,published,,,Ring,,,,\n"      // publish without video
@@ -86,15 +86,15 @@ class VideographyImportTest extends VideographyTestCase
 
         $run = $this->importCsv($csv);
 
-        $this->assertSame(1, $run->created_count);
-        $this->assertSame(7, $run->failed_count);
+        $this->assertSame(2, $run->created_count);
+        $this->assertSame(6, $run->failed_count);
         $messages = collect($run->row_results)->pluck('messages')->flatten()->implode(' | ');
-        foreach (['certificate code', 'video_code or a video_id', 'unknown field(s) colour', 'video file is needed to publish', 'missing.mp4', 'must be a number', 'same video_id appears on row 8'] as $expected) {
+        foreach (['video_code or a video_id', 'unknown field(s) colour', 'video file is needed to publish', 'missing.mp4', 'must be a number', 'same video_id appears on row 8'] as $expected) {
             $this->assertStringContainsString($expected, $messages);
         }
 
         $errors = $this->actingAs($this->admin)->get(route('admin.imports.errors', $run))->assertOk()->getContent();
-        $this->assertCount(8, array_filter(explode("\n", trim($errors))), 'header + 7 failed rows');
+        $this->assertCount(7, array_filter(explode("\n", trim($errors))), 'header + 6 failed rows');
     }
 
     public function test_admin_create_import_page_and_bulk_upload(): void
@@ -109,10 +109,12 @@ class VideographyImportTest extends VideographyTestCase
             ->assertHasNoFormErrors();
         $this->assertSame('V2026120101', VideographyItem::where('video_id', 'VID-X')->value('video_code'));
 
+        // Any format manual code is accepted as the ID.
         Livewire::test(CreateVideographyItem::class)
             ->fillForm(['manual_code' => '2026120101'])
             ->call('create')
-            ->assertHasFormErrors(['manual_code']);
+            ->assertHasNoFormErrors();
+        $this->assertTrue(VideographyItem::where('video_code', '2026120101')->exists());
 
         Livewire::test(ImportVideography::class)
             ->set('data.file', [UploadedFile::fake()->createWithContent('v.csv', "video_code,video_id,article\nV2026111101,VID-Y,Ring\n")])

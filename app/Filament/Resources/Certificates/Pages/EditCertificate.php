@@ -97,11 +97,9 @@ class EditCertificate extends EditRecord
                     ->modalHeading('Change certificate code')
                     ->modalDescription('The current code keeps working (it redirects to this certificate), so printed QR codes stay valid.')
                     ->schema([
-                        TextInput::make('code')->label('New code')->required()->length(10)
+                        TextInput::make('code')->label('New code')->required()->maxLength(191)
                             ->rule(fn () => function ($attribute, $value, $fail) {
-                                if (! CertificateCode::isValid((string) $value)) {
-                                    $fail('Enter 10 digits: a real date (YYYYMMDD) then a 2-digit number from 01.');
-                                } elseif (CertificateCode::isTaken((string) $value)) {
+                                if (CertificateCode::isTaken((string) $value)) {
                                     $fail('This code is already used.');
                                 }
                             }),

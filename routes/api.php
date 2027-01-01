@@ -15,7 +15,7 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
     Route::get('openapi.json', [MetaController::class, 'openapi'])->name('openapi');
 
     Route::middleware(['records.live', 'throttle:api-records'])->controller(RecordController::class)->group(function () {
-        $code = '[A-Za-z0-9\-]{1,64}';
+        $code = '[^/]+'; // IDs are file names: any format, spaces included (URL-encoded)
         Route::get('search', 'search')->name('search');
         Route::get('certificates/{code}', 'certificate')->where('code', $code)->name('certificates.show');
         Route::get('videography/{code}', 'video')->where('code', $code)->name('videography.show');

@@ -22,7 +22,7 @@ Route::post('/contact', [ContactController::class, 'store'])->middleware('thrott
 
 // Certificate / video search and result pages (printed QR codes point here).
 Route::middleware('records.live')->name('records.')->controller(RecordController::class)->group(function () {
-    $code = '[A-Za-z0-9\-]{1,64}';
+    $code = '[^/]+'; // IDs are file names: any format, spaces included (URL-encoded)
     $certificate = config('cil.records.certificate_path');
     $video = config('cil.records.video_path');
 

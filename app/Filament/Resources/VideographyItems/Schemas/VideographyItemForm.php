@@ -70,7 +70,7 @@ class VideographyItemForm
                             ->color('gray')->visibleOn('create'),
                         TextInput::make('manual_code')
                             ->label('Video code (leave empty to use the file name)')
-                            ->maxLength(32)
+                            ->maxLength(191)
                             ->visibleOn('create')
                             ->rule(fn () => self::codeRule()),
                         Text::make(fn (?VideographyItem $record) => $record?->video_code)
