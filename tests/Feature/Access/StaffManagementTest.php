@@ -72,6 +72,53 @@ class StaffManagementTest extends TestCase
         });
     }
 
+    public function test_welcome_email_set_password_link_opens_and_sets_the_password(): void
+    {
+        Mail::fake();
+
+        Livewire::test(CreateUser::class)
+            ->fillForm([
+                'name' => 'Priya Shah',
+                'email' => 'priya@example.com',
+                'password' => 'a-secure-pass-123',
+                'roles' => ['content_editor'],
+                'direct_permissions' => [],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $setPasswordUrl = null;
+        Mail::assertSent(StaffWelcome::class, function (StaffWelcome $mail) use (&$setPasswordUrl) {
+            $setPasswordUrl = $mail->setPasswordUrl;
+
+            return true;
+        });
+
+        // Filament's reset page rejects unsigned links with 403.
+        $this->assertStringContainsString('signature=', (string) $setPasswordUrl);
+
+        auth()->logout();
+        $this->get($setPasswordUrl)->assertOk();
+
+        parse_str((string) parse_url((string) $setPasswordUrl, PHP_URL_QUERY), $query);
+
+        Livewire::test(\Filament\Auth\Pages\PasswordReset\ResetPassword::class, [
+            'email' => $query['email'],
+            'token' => $query['token'],
+        ])
+            ->fillForm([
+                'password' => 'my-own-new-pass-789',
+                'passwordConfirmation' => 'my-own-new-pass-789',
+            ])
+            ->call('resetPassword')
+            ->assertHasNoFormErrors();
+
+        $this->assertTrue(auth()->attempt([
+            'email' => 'priya@example.com',
+            'password' => 'my-own-new-pass-789',
+        ]));
+    }
+
     public function test_weak_passwords_and_missing_roles_are_rejected(): void
     {
         Livewire::test(CreateUser::class)

@@ -10,6 +10,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\URL;
 
 /**
  * Creates or updates a staff account, including roles and direct permissions.
@@ -104,7 +105,10 @@ class SaveStaffMember
             Mail::to($staff->email)->send(new StaffWelcome(
                 staff: $staff->fresh(),
                 loginUrl: url('/admin/login'),
-                setPasswordUrl: route('filament.admin.auth.password-reset.reset', [
+                // Filament's reset page only accepts signed URLs (the same
+                // signature its own forgot-password email carries); a plain
+                // route() link is rejected with 403 Invalid signature.
+                setPasswordUrl: URL::signedRoute('filament.admin.auth.password-reset.reset', [
                     'token' => $token,
                     'email' => $staff->email,
                 ]),
