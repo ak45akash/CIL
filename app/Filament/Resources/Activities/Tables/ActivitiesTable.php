@@ -21,7 +21,7 @@ class ActivitiesTable
                 TextColumn::make('created_at')->label('When')->dateTime('d M Y, H:i')->sortable(),
                 TextColumn::make('log_name')->label('Area')->badge(),
                 TextColumn::make('description')->searchable()->wrap(),
-                TextColumn::make('causer.name')->label('By')->placeholder('System / guest'),
+                TextColumn::make('causer.name')->label('By')->state(fn ($record): string => $record->causer?->name ?? ($record->properties['removed_staff'] ?? 'System / guest')),
                 TextColumn::make('subject_type')->label('Record')
                     ->formatStateUsing(fn (?string $state, Activity $record): string => $state
                         ? class_basename($state).' #'.$record->subject_id

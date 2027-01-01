@@ -47,7 +47,6 @@ class EditUser extends EditRecord
         return [
             UsersTable::toggleActiveAction(),
             UsersTable::removeAction(),
-            UsersTable::restoreAction(),
         ];
     }
 }

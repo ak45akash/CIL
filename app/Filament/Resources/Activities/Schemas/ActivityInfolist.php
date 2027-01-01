@@ -26,7 +26,7 @@ class ActivityInfolist
                         TextEntry::make('log_name')->label('Area')->badge(),
                         TextEntry::make('event')->placeholder('—'),
                         TextEntry::make('description')->columnSpanFull(),
-                        TextEntry::make('causer.name')->label('By')->placeholder('System / guest'),
+                        TextEntry::make('causer.name')->label('By')->state(fn ($record): string => $record->causer?->name ?? ($record->properties['removed_staff'] ?? 'System / guest')),
                         TextEntry::make('subject_type')->label('Record')
                             ->formatStateUsing(fn (?string $state, Activity $record) => $state ? class_basename($state).' #'.$record->subject_id : '—'),
                     ]),

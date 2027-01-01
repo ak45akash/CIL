@@ -59,9 +59,10 @@ class UserPolicy
         return false; // remove staff one at a time so every guard runs
     }
 
+    /** Remove is permanent, so there is nothing to restore. */
     public function restore(User $actor, User $staff): bool
     {
-        return $actor->can('staff.delete') && $this->mayManage($actor, $staff);
+        return false;
     }
 
     public function restoreAny(User $actor): bool
@@ -69,10 +70,10 @@ class UserPolicy
         return false;
     }
 
-    /** Permanent deletion is never allowed: it would orphan the audit trail. */
+    /** Remove deletes the account for good; same guard as delete. */
     public function forceDelete(User $actor, User $staff): bool
     {
-        return false;
+        return $this->delete($actor, $staff);
     }
 
     public function forceDeleteAny(User $actor): bool

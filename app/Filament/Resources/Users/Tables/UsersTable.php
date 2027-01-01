@@ -11,13 +11,11 @@ use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\RestoreAction;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
-use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 
 class UsersTable
@@ -69,14 +67,12 @@ class UsersTable
                     ->getOptionLabelFromRecordUsing(fn ($record) => AccessOptions::roleLabel($record->name))
                     ->multiple()
                     ->preload(),
-                TrashedFilter::make()->label('Removed staff'),
             ])
             ->recordActions([
                 EditAction::make(),
                 self::resendInviteAction(),
                 self::toggleActiveAction(),
                 self::removeAction(),
-                self::restoreAction(),
             ]);
     }
 
@@ -93,8 +89,7 @@ class UsersTable
             ->requiresConfirmation()
             ->modalHeading(fn (User $record): string => "Resend invite to {$record->name}?")
             ->modalDescription(fn (User $record): string => "A new invite email with a fresh set-password link will be sent to {$record->email}. Any earlier link will stop working.")
-            ->visible(fn (User $record): bool => ! $record->trashed()
-                && $record->is_active
+            ->visible(fn (User $record): bool => $record->is_active
                 && ! $record->hasSignedIn()
                 && (auth()->user()?->can('update', $record) ?? false))
             ->action(function (User $record): void {
@@ -124,7 +119,7 @@ class UsersTable
             ->modalDescription(fn (User $record): string => $record->is_active
                 ? "{$record->name} will be signed out and unable to sign in until reactivated."
                 : "{$record->name} will be able to sign in again.")
-            ->visible(fn (User $record): bool => ! $record->trashed() && (auth()->user()?->can('deactivate', $record) ?? false))
+            ->visible(fn (User $record): bool => auth()->user()?->can('deactivate', $record) ?? false)
             ->action(function (User $record): void {
                 try {
                     app(SetStaffActive::class)->handle(auth()->user(), $record, ! $record->is_active);
@@ -140,7 +135,7 @@ class UsersTable
         return DeleteAction::make()
             ->label('Remove')
             ->modalHeading(fn (User $record): string => "Remove {$record->name}?")
-            ->modalDescription('They lose access immediately. Their activity history is kept, and the account can be restored later.')
+            ->modalDescription(fn (User $record): string => "{$record->name} will be permanently deleted from the database and cannot be restored. They lose access immediately. To only stop sign-in and keep the account, use Deactivate instead.")
             ->using(function (User $record): bool {
                 try {
                     app(RemoveStaffMember::class)->handle(auth()->user(), $record);
@@ -154,8 +149,4 @@ class UsersTable
             });
     }
 
-    public static function restoreAction(): RestoreAction
-    {
-        return RestoreAction::make();
-    }
 }

@@ -289,6 +289,98 @@ class StaffManagementTest extends TestCase
             ->assertTableActionHidden('delete', $this->admin);
     }
 
+    public function test_welcome_email_puts_set_password_first_then_sign_in(): void
+    {
+        $staff = $this->staff(StaffRole::BlogEditor, ['name' => 'Priya Shah']);
+        $mail = new StaffWelcome($staff, 'https://cilindia.in/admin/login', 'https://cilindia.in/admin/password-reset?token=x');
+
+        foreach ([$mail->render(), view('mail.staff-welcome', [
+            'staff' => $staff,
+            'roleLabels' => $mail->roleLabels,
+            'loginUrl' => $mail->loginUrl,
+            'setPasswordUrl' => $mail->setPasswordUrl,
+        ])->render()] as $body) {
+            $this->assertStringContainsString('Hello Priya Shah,', $body);
+            $this->assertStringContainsString('CIL India has invited you to join as a staff member', $body);
+            $this->assertStringContainsString('Set your password', $body);
+            $this->assertLessThan(
+                strpos($body, 'After setting your password, sign in here'),
+                strpos($body, 'Set your password'),
+                'Set-password must come before the sign-in link'
+            );
+            $this->assertStringContainsString('Forgot password', $body);
+        }
+    }
+
+    public function test_full_invite_flow_then_deactivate_activate_and_permanent_remove(): void
+    {
+        Mail::fake();
+
+        // 1. Invite: admin adds the staff member, welcome email goes out.
+        Livewire::test(CreateUser::class)
+            ->fillForm([
+                'name' => 'Flow Test',
+                'email' => 'flow-test@cilindia.in',
+                'password' => 'admin-set-pass-123',
+                'roles' => ['content_editor'],
+                'direct_permissions' => [],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $user = User::where('email', 'flow-test@cilindia.in')->firstOrFail();
+        $this->assertSame('Invited', $user->staffStatus());
+
+        $setPasswordUrl = null;
+        Mail::assertSent(StaffWelcome::class, function (StaffWelcome $mail) use (&$setPasswordUrl) {
+            $setPasswordUrl = $mail->setPasswordUrl;
+
+            return $mail->hasTo('flow-test@cilindia.in');
+        });
+
+        // 2. The email link opens and the staff member sets their own password.
+        auth()->logout();
+        $this->get($setPasswordUrl)->assertOk();
+        parse_str((string) parse_url((string) $setPasswordUrl, PHP_URL_QUERY), $query);
+        Livewire::test(\Filament\Auth\Pages\PasswordReset\ResetPassword::class, [
+            'email' => $query['email'],
+            'token' => $query['token'],
+        ])
+            ->fillForm([
+                'password' => 'my-own-pass-456',
+                'passwordConfirmation' => 'my-own-pass-456',
+            ])
+            ->call('resetPassword')
+            ->assertHasNoFormErrors();
+
+        // 3. Login with the new password works; status becomes Active.
+        $this->assertTrue(auth()->attempt(['email' => 'flow-test@cilindia.in', 'password' => 'my-own-pass-456']));
+        $this->assertSame('Active', $user->fresh()->staffStatus());
+        auth()->logout();
+
+        // 4. Deactivate: account stays in the database, panel access stops.
+        $this->actingAs($this->admin);
+        Livewire::test(ListUsers::class)->callTableAction('toggleActive', $user);
+        $this->assertDatabaseHas('users', ['email' => 'flow-test@cilindia.in', 'is_active' => false]);
+        $this->assertFalse($user->fresh()->canAccessPanel(\Filament\Facades\Filament::getPanel('admin')));
+        $this->assertSame('Deactivated', $user->fresh()->staffStatus());
+
+        // 5. Activate again: access returns.
+        Livewire::test(ListUsers::class)->callTableAction('toggleActive', $user->fresh());
+        $this->assertTrue($user->fresh()->is_active);
+        $this->assertTrue($user->fresh()->canAccessPanel(\Filament\Facades\Filament::getPanel('admin')));
+
+        // 6. Remove: permanently gone from the database, cannot sign in,
+        //    history kept as "Removed staff", nothing to restore.
+        Livewire::test(ListUsers::class)->callTableAction('delete', $user->fresh());
+        $this->assertDatabaseMissing('users', ['email' => 'flow-test@cilindia.in']);
+        $this->assertNull(User::withTrashed()->where('email', 'flow-test@cilindia.in')->first());
+        auth()->logout();
+        $this->assertFalse(auth()->attempt(['email' => 'flow-test@cilindia.in', 'password' => 'my-own-pass-456']));
+        $this->assertTrue(Activity::where('properties->removed_staff', 'Removed staff')->exists());
+        $this->assertFalse($this->admin->can('restore', $user));
+    }
+
     public function test_sign_ins_are_audited(): void
     {
         auth()->logout();

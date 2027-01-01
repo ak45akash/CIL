@@ -33,6 +33,6 @@ class StaffWelcome extends Mailable
 
     public function content(): Content
     {
-        return new Content(text: 'mail.staff-welcome');
+        return new Content(view: 'mail.staff-welcome-html', text: 'mail.staff-welcome');
     }
 }

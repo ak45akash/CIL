@@ -1,17 +1,19 @@
 Hello {{ $staff->name }},
 
-CIL India has added you as a staff member on the CIL India website.
+CIL India has invited you to join as a staff member.
 @if ($roleLabels)
 Your role: {{ $roleLabels }}
 @endif
 
-You can sign in to the admin panel here:
-{{ $loginUrl }}
-
-To set your own password, use this link (it is valid for a limited time):
+Set your password first, using this link:
 {{ $setPasswordUrl }}
 
-If the link has expired, open the sign-in page above and use "Forgot password" to receive a new one.
+Your password is not sent by email, so please use the link above to set your own password. The link is valid for a limited time only.
+
+After setting your password, sign in here:
+{{ $loginUrl }}
+
+If the set-password link has expired, open the sign-in page above and use "Forgot password" to receive a new one.
 
 If you were not expecting this email, please contact CIL India at +91 98787 88318.
 

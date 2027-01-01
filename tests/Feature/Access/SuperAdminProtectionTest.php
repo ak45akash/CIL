@@ -70,7 +70,8 @@ class SuperAdminProtectionTest extends TestCase
 
         app(RemoveStaffMember::class)->handle($second, $first);
 
-        $this->assertSoftDeleted($first);
+        // Remove is permanent: the row is gone from the database.
+        $this->assertDatabaseMissing('users', ['id' => $first->id]);
     }
 
     public function test_actions_refuse_to_act_on_yourself(): void

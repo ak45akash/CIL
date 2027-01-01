@@ -28,7 +28,7 @@ class RecentActivity extends TableWidget
             ->query(Activity::query()->with('causer')->latest('id')->limit(8))
             ->paginated(false)
             ->columns([
-                TextColumn::make('description')->wrap()->description(fn (Activity $r) => $r->causer?->name ?? 'System / guest'),
+                TextColumn::make('description')->wrap()->description(fn (Activity $r) => $r->causer?->name ?? ($r->properties['removed_staff'] ?? 'System / guest')),
                 TextColumn::make('created_at')->label('When')->since(),
             ])
             ->recordUrl(fn (Activity $r) => ActivityResource::getUrl('view', ['record' => $r]));
