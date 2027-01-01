@@ -4,6 +4,8 @@ namespace Tests\Feature\Access;
 
 use App\Actions\Staff\SaveStaffMember;
 use App\Enums\StaffRole;
+use App\Mail\StaffWelcome;
+use Illuminate\Support\Facades\Mail;
 use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
@@ -45,6 +47,29 @@ class StaffManagementTest extends TestCase
         $this->assertTrue($user->hasRole('certificate_manager'));
         $this->assertTrue($user->can('blog.view'));
         $this->assertTrue($user->is_active);
+    }
+
+    public function test_new_staff_member_receives_a_welcome_email(): void
+    {
+        Mail::fake();
+
+        Livewire::test(CreateUser::class)
+            ->fillForm([
+                'name' => 'Priya Shah',
+                'email' => 'priya@example.com',
+                'password' => 'a-secure-pass-123',
+                'roles' => ['content_editor'],
+                'direct_permissions' => [],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        Mail::assertSent(StaffWelcome::class, function (StaffWelcome $mail) {
+            return $mail->hasTo('priya@example.com')
+                && str_contains($mail->loginUrl, '/admin/login')
+                && str_contains($mail->setPasswordUrl, 'password-reset')
+                && $mail->roleLabels === 'Website Content Editor';
+        });
     }
 
     public function test_weak_passwords_and_missing_roles_are_rejected(): void
