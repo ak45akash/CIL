@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Certificates\Tables;
 
 use App\Enums\CertificateStatus;
 use App\Models\Certificates\Certificate;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\RestoreAction;
 use Filament\Forms\Components\DatePicker;
@@ -56,6 +57,10 @@ class CertificatesTable
             ])
             ->recordActions([
                 EditAction::make()->label(fn (Certificate $r) => auth()->user()->can('update', $r) ? 'Edit' : 'View'),
+                DeleteAction::make()
+                    ->visible(fn (Certificate $r) => ! $r->trashed() && auth()->user()->can('delete', $r))
+                    ->modalHeading(fn (Certificate $r) => "Are you sure you want to delete this certificate ({$r->code})?")
+                    ->modalDescription('The certificate is hidden everywhere and moved to “Deleted”, where it can be restored. Its code is never reused.'),
                 RestoreAction::make(),
             ]);
     }

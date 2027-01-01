@@ -18,7 +18,8 @@ class UserPolicy
 
     public function view(User $actor, User $staff): bool
     {
-        return $actor->can('staff.view') || $actor->is($staff);
+        // Super Admin accounts are hidden from everyone else, Admin included.
+        return $actor->is($staff) || ($actor->can('staff.view') && $this->mayManage($actor, $staff));
     }
 
     public function create(User $actor): bool

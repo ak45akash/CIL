@@ -12,6 +12,7 @@ use App\Support\Access\Permissions;
 enum StaffRole: string
 {
     case SuperAdmin = 'super_admin';
+    case Admin = 'admin';
     case CertificateManager = 'certificate_manager';
     case VideographyManager = 'videography_manager';
     case BlogEditor = 'blog_editor';
@@ -23,6 +24,7 @@ enum StaffRole: string
     {
         return match ($this) {
             self::SuperAdmin => 'Super Admin',
+            self::Admin => 'Admin',
             self::CertificateManager => 'Certificate Manager',
             self::VideographyManager => 'Videography / Product Manager',
             self::BlogEditor => 'Blog Editor',
@@ -36,6 +38,7 @@ enum StaffRole: string
     {
         return match ($this) {
             self::SuperAdmin => 'Full access, including staff, roles and permissions.',
+            self::Admin => 'Every permission except System Health, which stays Super Admin only. Cannot see or touch Super Admin accounts, or change roles.',
             self::CertificateManager => 'Creates, edits and publishes certificate/report records.',
             self::VideographyManager => 'Manages videography records, product details and CSV imports.',
             self::BlogEditor => 'Writes, edits and publishes blog posts.',
@@ -52,6 +55,9 @@ enum StaffRole: string
 
         return array_values(array_unique(match ($this) {
             self::SuperAdmin => Permissions::all(),
+            // Everything except System Health (the health page also checks the
+            // Super Admin role itself, so this can never be granted by mistake).
+            self::Admin => array_values(array_diff(Permissions::all(), ['system.health'])),
             self::CertificateManager => [...Permissions::for(['certificates']), ...$mediaContributor, 'system.seo'],
             self::VideographyManager => [...Permissions::for(['videography']), ...$mediaContributor, 'system.seo'],
             self::BlogEditor => [...Permissions::for(['blog']), ...$mediaContributor, 'system.seo'],

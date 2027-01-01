@@ -5,8 +5,12 @@ namespace App\Filament\Resources\VideographyItems\Tables;
 use App\Enums\VideographyStatus;
 use App\Models\Imports\ImportRun;
 use App\Models\Videography\VideographyItem;
+use App\Support\Records\RecordLookup;
+use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\RestoreAction;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -53,7 +57,17 @@ class VideographyItemsTable
                 TrashedFilter::make()->label('Deleted'),
             ])
             ->recordActions([
-                EditAction::make()->label(fn (VideographyItem $r) => auth()->user()->can('update', $r) ? 'Edit' : 'View'),
+                EditAction::make()->label(fn (VideographyItem $r) => auth()->user()->can('update', $r) ? 'Edit' : 'Details'),
+                Action::make('viewFrontend')
+                    ->label('View')
+                    ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
+                    ->color('gray')
+                    ->url(fn (VideographyItem $r) => RecordLookup::videoUrl($r), shouldOpenInNewTab: true)
+                    ->visible(fn (VideographyItem $r) => $r->isPubliclyVisible()),
+                DeleteAction::make()
+                    ->visible(fn (VideographyItem $r) => ! $r->trashed() && auth()->user()->can('delete', $r))
+                    ->modalHeading(fn (VideographyItem $r) => "Are you sure you want to delete this video ({$r->video_code})?")
+                    ->modalDescription('The video is hidden everywhere and moved to “Deleted”, where it can be restored. Its code is never reused.'),
                 RestoreAction::make(),
             ]);
     }

@@ -159,4 +159,56 @@ class VideographyRecordsTest extends VideographyTestCase
         $this->expectException(AuthorizationException::class);
         app(VideographyManager::class)->create($this->staff(StaffRole::BlogEditor), [], null, 'V2026082306');
     }
+
+    public function test_list_view_opens_frontend_and_delete_confirms_soft_deletes_and_logs(): void
+    {
+        $manager = app(VideographyManager::class);
+        $item = $manager->create($this->admin, ['video_media_id' => $this->uploadVideo('V2027010101.mp4')->id], null, 'V2027010101');
+        $manager->publish($this->admin, $item);
+        $item = $item->fresh();
+
+        // Read-only staff see View but never Delete.
+        $this->actingAs($this->staff(StaffRole::Auditor));
+        \Livewire\Livewire::test(\App\Filament\Resources\VideographyItems\Pages\ListVideographyItems::class)
+            ->assertTableActionVisible('viewFrontend', $item)
+            ->assertTableActionHidden('delete', $item);
+
+        $this->actingAs($this->admin);
+
+        $table = \App\Filament\Resources\VideographyItems\Tables\VideographyItemsTable::configure(
+            \Filament\Tables\Table::make(new \App\Filament\Resources\VideographyItems\Pages\ListVideographyItems)
+        );
+        $actions = collect($table->getRecordActions())->keyBy(fn ($action) => $action->getName());
+
+        // View opens the customer frontend page (/?s=VCODE) in a new tab.
+        $view = $actions->get('viewFrontend')->record($item);
+        $this->assertSame('View', $view->getLabel());
+        $this->assertStringEndsWith('?s=V2027010101', $view->getUrl());
+        $this->assertTrue($view->shouldOpenUrlInNewTab());
+
+        // Delete popup names this video and its code.
+        $this->assertSame(
+            'Are you sure you want to delete this video (V2027010101)?',
+            $actions->get('delete')->record($item)->getModalHeading(),
+        );
+
+        $page = \Livewire\Livewire::test(\App\Filament\Resources\VideographyItems\Pages\ListVideographyItems::class)
+            ->assertTableActionVisible('viewFrontend', $item)
+            ->assertTableActionVisible('delete', $item)
+            ->mountTableAction('delete', $item);
+        $page->unmountTableAction();
+        $this->assertFalse($item->fresh()->trashed(), 'cancelling deletes nothing');
+
+        $page->callTableAction('delete', $item);
+
+        $this->assertTrue($item->fresh()->trashed());
+        $this->assertTrue(\App\Models\Videography\VideographyItem::withTrashed()->whereKey($item->id)->exists(), 'soft delete only');
+        $this->assertTrue(\Spatie\Activitylog\Models\Activity::query()
+            ->where('log_name', 'videography')
+            ->where('event', 'deleted')
+            ->where('subject_type', \App\Models\Videography\VideographyItem::class)
+            ->where('subject_id', $item->id)
+            ->where('causer_id', $this->admin->id)
+            ->exists(), 'delete is recorded in the activity log');
+    }
 }

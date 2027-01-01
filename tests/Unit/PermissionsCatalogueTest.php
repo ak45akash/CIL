@@ -35,10 +35,10 @@ class PermissionsCatalogueTest extends TestCase
         }
     }
 
-    public function test_only_super_admin_gets_staff_management_by_default(): void
+    public function test_only_super_admin_and_admin_get_staff_management_by_default(): void
     {
         foreach (StaffRole::cases() as $role) {
-            if ($role === StaffRole::SuperAdmin) {
+            if (in_array($role, [StaffRole::SuperAdmin, StaffRole::Admin], true)) {
                 continue;
             }
 
@@ -47,5 +47,11 @@ class PermissionsCatalogueTest extends TestCase
                 $role->value,
             );
         }
+
+        // Admin holds every permission except System Health.
+        $this->assertSame(
+            array_values(array_diff(Permissions::all(), ['system.health'])),
+            StaffRole::Admin->defaultPermissions(),
+        );
     }
 }

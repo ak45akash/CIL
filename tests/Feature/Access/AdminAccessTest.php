@@ -2,9 +2,14 @@
 
 namespace Tests\Feature\Access;
 
+use App\Actions\Staff\SaveStaffMember;
 use App\Enums\StaffRole;
+use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Models\User;
+use App\Support\Access\Permissions;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -116,13 +121,54 @@ class AdminAccessTest extends TestCase
             ->assertDontSee('Save changes');
     }
 
+    public function test_admin_role_has_every_permission_except_system_health_and_cannot_see_super_admin(): void
+    {
+        $superAdmin = $this->staff(StaffRole::SuperAdmin, ['name' => 'Hidden Boss', 'email' => 'hidden-boss@example.com']);
+        $admin = $this->staff(StaffRole::Admin, ['name' => 'Regular Admin', 'email' => 'regular-admin@example.com']);
+        $editor = $this->staff(StaffRole::BlogEditor);
+
+        foreach (Permissions::all() as $permission) {
+            $this->assertSame($permission !== 'system.health', $admin->can($permission), "Admin permission: {$permission}");
+        }
+
+        $this->actingAs($admin)->get('/admin/health')->assertForbidden();
+        $this->actingAs($admin)->get('/admin')->assertOk()->assertDontSee('System Health');
+        $this->actingAs($admin)->get('/admin/certificates')->assertOk();
+        $this->actingAs($admin)->get('/admin/staff')->assertOk()
+            ->assertDontSee('Hidden Boss')
+            ->assertDontSee('hidden-boss@example.com');
+
+        Livewire::test(ListUsers::class)
+            ->assertCanSeeTableRecords([$admin, $editor])
+            ->assertCanNotSeeTableRecords([$superAdmin]);
+
+        // No touching the Super Admin, and no promoting yourself.
+        $this->assertFalse($admin->can('view', $superAdmin));
+        $this->assertFalse($admin->can('update', $superAdmin));
+        $this->assertFalse($admin->can('delete', $superAdmin));
+        $this->assertContains($this->actingAs($admin)->get("/admin/staff/{$superAdmin->id}/edit")->status(), [403, 404]);
+
+        try {
+            app(SaveStaffMember::class)->handle($admin, $admin, ['name' => $admin->name, 'email' => $admin->email], ['super_admin']);
+            $this->fail('Admin must not be able to give themselves the Super Admin role.');
+        } catch (AuthorizationException) {
+            $this->assertFalse($admin->fresh()->isSuperAdmin());
+        }
+
+        // Super Admin still sees everyone and the health page.
+        $this->actingAs($superAdmin)->get('/admin/health')->assertOk();
+        Livewire::test(ListUsers::class)->assertCanSeeTableRecords([$superAdmin, $admin, $editor]);
+    }
+
     public function test_only_super_admin_can_edit_a_super_admin(): void
     {
         $admin = $this->staff(StaffRole::SuperAdmin);
         $manager = $this->staff(StaffRole::Auditor);
         $manager->givePermissionTo(['staff.update']);
 
-        $this->actingAs($manager)->get("/admin/staff/{$admin->id}/edit")->assertForbidden();
+        // Super Admin accounts are hidden from everyone else, so the edit
+        // page does not even resolve for a non-Super-Admin.
+        $this->actingAs($manager)->get("/admin/staff/{$admin->id}/edit")->assertNotFound();
         $this->actingAs($this->staff(StaffRole::SuperAdmin))->get("/admin/staff/{$admin->id}/edit")->assertOk();
     }
 }

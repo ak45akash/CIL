@@ -7,9 +7,11 @@ use App\Enums\StaffRole;
 use App\Filament\Resources\Certificates\Pages\CreateCertificate;
 use App\Filament\Resources\Certificates\Pages\EditCertificate;
 use App\Filament\Resources\Certificates\Pages\ImportCertificates;
+use App\Filament\Resources\Certificates\Pages\ListCertificates;
 use App\Models\Certificates\Certificate;
 use Illuminate\Http\UploadedFile;
 use Livewire\Livewire;
+use Spatie\Activitylog\Models\Activity;
 
 class CertificateAdminTest extends CertificateTestCase
 {
@@ -67,6 +69,50 @@ class CertificateAdminTest extends CertificateTestCase
             ->callAction('changeCode', data: ['code' => '2026101006', 'reason' => 'Typo'])
             ->assertNotified('Code changed to 2026101006');
         $this->assertTrue(Certificate::findByCodeOrAlias('2026101005')->is($certificate));
+    }
+
+    public function test_list_delete_action_confirms_with_code_soft_deletes_and_logs_activity(): void
+    {
+        $certificate = app(\App\Actions\Certificates\CertificateManager::class)
+            ->create($this->admin, ['details' => ['article' => 'Ring']], null, '2027010101');
+
+        // Read-only staff never see the Delete button.
+        $this->actingAs($this->staff(StaffRole::Auditor));
+        Livewire::test(ListCertificates::class)
+            ->assertTableActionHidden('delete', $certificate);
+
+        $this->actingAs($this->admin);
+
+        // The confirmation popup names this certificate and its code.
+        $table = \App\Filament\Resources\Certificates\Tables\CertificatesTable::configure(
+            \Filament\Tables\Table::make(new ListCertificates)
+        );
+        $deleteAction = collect($table->getRecordActions())->first(fn ($action) => $action->getName() === 'delete');
+        $this->assertNotNull($deleteAction);
+        $this->assertSame(
+            'Are you sure you want to delete this certificate (2027010101)?',
+            $deleteAction->record($certificate)->getModalHeading(),
+        );
+
+        $page = Livewire::test(ListCertificates::class)
+            ->assertTableActionVisible('delete', $certificate)
+            ->mountTableAction('delete', $certificate);
+
+        // Cancelling the confirmation deletes nothing.
+        $page->unmountTableAction();
+        $this->assertFalse($certificate->fresh()->trashed());
+
+        $page->callTableAction('delete', $certificate);
+
+        $this->assertTrue($certificate->fresh()->trashed());
+        $this->assertTrue(Certificate::withTrashed()->whereKey($certificate->id)->exists(), 'soft delete only, never hard delete');
+        $this->assertTrue(Activity::query()
+            ->where('log_name', 'certificates')
+            ->where('event', 'deleted')
+            ->where('subject_type', Certificate::class)
+            ->where('subject_id', $certificate->id)
+            ->where('causer_id', $this->admin->id)
+            ->exists(), 'delete is recorded in the activity log');
     }
 
     public function test_import_page_check_and_import_flow(): void
