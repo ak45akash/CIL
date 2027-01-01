@@ -2,6 +2,9 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\AvatarProviders\InitialsAvatarProvider;
+use App\Support\StaffGreeting;
+use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -30,6 +33,14 @@ class AdminPanelProvider extends PanelProvider
             ->login()
             ->passwordReset()
             ->profile()
+            // Initials avatar drawn locally; the default provider loads an
+            // external service that showed as "unavailable" in the top bar.
+            ->defaultAvatarProvider(InitialsAvatarProvider::class)
+            ->userMenuItems([
+                'profile' => fn (Action $action) => $action->label(
+                    StaffGreeting::for((string) (auth()->user()?->name ?? ''))
+                ),
+            ])
             ->emailVerification()
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->brandName('CIL India')

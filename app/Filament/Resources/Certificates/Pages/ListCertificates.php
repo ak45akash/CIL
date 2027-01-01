@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Certificates\Pages;
 
+use App\Actions\Certificates\BulkUploadCertificates;
 use App\Filament\Resources\Certificates\CertificateResource;
 use App\Filament\Resources\MediaFiles\Actions\MediaUploadFields;
 use App\Filament\Resources\MediaFiles\Actions\UploadMediaAction;
@@ -13,6 +14,7 @@ use App\Support\SiteSettings;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\CreateAction;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Support\Icons\Heroicon;
 
@@ -33,6 +35,30 @@ class ListCertificates extends ListRecords
     {
         return [
             CreateAction::make()->label('New certificate'),
+            Action::make('bulkUploadCertificates')
+                ->label('Bulk upload certificates')
+                ->icon(Heroicon::OutlinedArrowUpTray)
+                ->visible(fn () => auth()->user()->can('create', Certificate::class) && auth()->user()->can('create', MediaFile::class))
+                ->modalHeading('Bulk upload certificates')
+                ->modalDescription('Upload up to 100 certificate JPEG or PDF files at once. Each file name is the certificate ID, exactly as given — files are never renamed and no code is generated. A duplicate ID is refused and reported; the other files still upload and publish.')
+                ->modalSubmitActionLabel('Upload certificates')
+                ->schema([MediaUploadFields::file('files', multiple: true, kinds: [MediaKind::Pdf, MediaKind::Image])])
+                ->action(function (array $data) {
+                    $files = collect($data['files'] ?? [])->map(fn ($file) => [
+                        'path' => $file->getRealPath(),
+                        'name' => $file->getClientOriginalName(),
+                    ])->all();
+
+                    $result = app(BulkUploadCertificates::class)->handle(auth()->user(), $files);
+                    $created = count($result['created']);
+
+                    Notification::make()
+                        ->title($created === 1 ? '1 certificate uploaded' : "{$created} certificates uploaded")
+                        ->body($result['failed'] ? implode("\n", $result['failed']) : null)
+                        ->{$result['failed'] ? 'warning' : 'success'}()
+                        ->persistent($result['failed'] !== [])
+                        ->send();
+                }),
             Action::make('import')
                 ->label('Bulk import (CSV)')
                 ->icon(Heroicon::OutlinedTableCells)
