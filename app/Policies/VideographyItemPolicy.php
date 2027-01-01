@@ -47,6 +47,12 @@ class VideographyItemPolicy
         return $actor->can('videography.import');
     }
 
+    /** Managers without delete rights can request deletion; the record is unpublished for Admin review. */
+    public function requestDelete(User $actor, VideographyItem $item): bool
+    {
+        return $actor->can('videography.request_delete') && ! $item->trashed();
+    }
+
     public function delete(User $actor, VideographyItem $item): bool
     {
         return $actor->can('videography.delete');

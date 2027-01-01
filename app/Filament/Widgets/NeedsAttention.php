@@ -46,6 +46,15 @@ class NeedsAttention extends Widget
             $items[] = ['label' => "{$drafts} draft video(s) not yet published", 'detail' => null, 'url' => \App\Filament\Resources\VideographyItems\VideographyItemResource::getUrl(), 'tone' => 'gray'];
         }
 
+        // Deletion requests wait for someone who may really delete.
+        if ($user->can('certificates.delete') && ($requested = \App\Models\Certificates\Certificate::whereNotNull('deletion_requested_at')->count())) {
+            $items[] = ['label' => "{$requested} certificate(s) waiting for deletion review", 'detail' => 'Unpublished by a manager; delete or publish again', 'url' => \App\Filament\Resources\Certificates\CertificateResource::getUrl('index', ['tableFilters' => ['deletion_requested' => ['isActive' => true]]]), 'tone' => 'danger'];
+        }
+
+        if ($user->can('videography.delete') && ($requested = \App\Models\Videography\VideographyItem::whereNotNull('deletion_requested_at')->count())) {
+            $items[] = ['label' => "{$requested} video(s) waiting for deletion review", 'detail' => 'Unpublished by a manager; delete or publish again', 'url' => \App\Filament\Resources\VideographyItems\VideographyItemResource::getUrl('index', ['tableFilters' => ['deletion_requested' => ['isActive' => true]]]), 'tone' => 'danger'];
+        }
+
         if ($user->can('blog.view')) {
             $drafts = BlogPost::inState(BlogPostState::Draft)->count();
             if ($drafts) {

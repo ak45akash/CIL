@@ -90,15 +90,15 @@ class PublicRecordsTest extends VideographyTestCase
         $draftVideo = $this->video(publish: false, code: 'DRAFT-1');
 
         foreach (['1999010101', $draft->code, $archived->code, $deleted->code, 'DRAFT-1', '<script>', str_repeat('9', 80)] as $code) {
-            $this->get('/verify?code='.urlencode($code))->assertOk()->assertSee('No matching public record found')->assertDontSee('<script>', false);
+            $this->get('/verify?code='.urlencode($code))->assertOk()->assertSee('No data found. Please check your certificate / report / video code.')->assertDontSee('<script>', false);
         }
 
         // Old-style addresses redirect to the canonical search URL, which then
         // shows the same no-match page as an unknown code (no draft leak).
         $this->get("/certificate/{$draft->code}")->assertStatus(301)->assertRedirect('/?s='.$draft->code);
-        $this->get('/?s='.$draft->code)->assertOk()->assertSee('No matching public record found');
+        $this->get('/?s='.$draft->code)->assertOk()->assertSee('No data found. Please check your certificate / report / video code.');
         $this->get("/video/{$draftVideo->video_code}")->assertStatus(301)->assertRedirect('/?s='.$draftVideo->video_code);
-        $this->get('/?s='.$draftVideo->video_code)->assertOk()->assertSee('No matching public record found');
+        $this->get('/?s='.$draftVideo->video_code)->assertOk()->assertSee('No data found. Please check your certificate / report / video code.');
         $this->get("/certificate/{$draft->code}/report")->assertNotFound();
         $this->get("/video/{$draftVideo->video_code}/file")->assertNotFound();
     }
@@ -314,9 +314,15 @@ class PublicRecordsTest extends VideographyTestCase
         $this->get('/?s='.strtolower($item->video_code))->assertOk()->assertSee('Pendant');
         $this->get('/?s='.urlencode(' 2026-08-22-01 '))->assertOk()->assertSee($c->code);
 
-        // Unknown code: clear message on the search page, never a 500.
-        $this->get('/?s=1999010101')->assertOk()->assertSee('No matching public record found');
-        $this->get('/?s='.urlencode('<script>'))->assertOk()->assertSee('No matching public record found')
+        // Unknown code: themed no-data section with the search again below
+        // the heading (the top search stays too), never a 500.
+        $response = $this->get('/?s=1999010101')->assertOk()
+            ->assertSee('No data found. Please check your certificate / report / video code.')
+            ->assertSee('id="verify-code"', false)
+            ->assertSee('id="verify-code-again"', false)
+            ->assertDontSee('No matching public record found');
+        $this->assertSame(2, substr_count($response->getContent(), 'name="s"'), 'search box at the top and again under the heading');
+        $this->get('/?s='.urlencode('<script>'))->assertOk()->assertSee('No data found. Please check your certificate / report / video code.')
             ->assertDontSee('<script>', false);
 
         // Empty s is just the homepage; old /verify?code= links keep working.

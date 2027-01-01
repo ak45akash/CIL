@@ -2,8 +2,10 @@
 
 namespace App\Filament\Resources\Certificates\Tables;
 
+use App\Actions\Certificates\CertificateManager;
 use App\Enums\CertificateStatus;
 use App\Models\Certificates\Certificate;
+use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\RestoreAction;
@@ -14,6 +16,8 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Filters\TrashedFilter;
+use Filament\Notifications\Notification;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -23,7 +27,7 @@ class CertificatesTable
     {
         return $table
             ->defaultSort('code', 'desc')
-            ->modifyQueryUsing(fn (Builder $query) => $query->with('reportMedia'))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['reportMedia', 'deletionRequester']))
             ->columns([
                 TextColumn::make('code')
                     ->fontFamily('mono')->weight('semibold')->copyable()->sortable()
@@ -35,13 +39,20 @@ class CertificatesTable
                 TextColumn::make('reference')->toggleable()->placeholder('—'),
                 TextColumn::make('issue_date')->date('d M Y')->sortable(),
                 TextColumn::make('status')->badge()
-                    ->formatStateUsing(fn (CertificateStatus $state) => $state->label())
-                    ->color(fn (CertificateStatus $state) => $state->color()),
+                    ->formatStateUsing(fn (CertificateStatus $state, Certificate $r) => $r->deletionRequested() ? 'Deletion requested' : $state->label())
+                    ->color(fn (CertificateStatus $state, Certificate $r) => $r->deletionRequested() ? 'warning' : $state->color()),
+                TextColumn::make('deletion_requested_at')->label('Deletion requested')
+                    ->state(fn (Certificate $r) => $r->deletionRequested()
+                        ? trim(($r->deletionRequester?->name ?? 'Staff').' · '.$r->deletion_requested_at->format('d M Y, h:i A'))
+                        : null)
+                    ->placeholder('—')->toggleable(),
                 IconColumn::make('report_media_id')->label('File')->boolean()->state(fn (Certificate $r) => $r->report_media_id !== null),
                 TextColumn::make('updated_at')->label('Updated')->since()->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 SelectFilter::make('status')->options(collect(CertificateStatus::cases())->mapWithKeys(fn ($s) => [$s->value => $s->label()])),
+                Filter::make('deletion_requested')->label('Deletion requested')
+                    ->query(fn (Builder $query) => $query->whereNotNull('deletion_requested_at')),
                 Filter::make('issue_date')
                     ->schema([DatePicker::make('from')->label('Issued from'), DatePicker::make('until')->label('Issued until')])
                     ->query(fn (Builder $query, array $data) => $query
@@ -61,6 +72,21 @@ class CertificatesTable
                     ->visible(fn (Certificate $r) => ! $r->trashed() && auth()->user()->can('delete', $r))
                     ->modalHeading(fn (Certificate $r) => "Are you sure you want to delete this certificate ({$r->code})?")
                     ->modalDescription('The certificate is hidden everywhere and moved to “Deleted”, where it can be restored. Its code is never reused.'),
+                // Without delete rights, Delete only unpublishes and asks an Admin to review.
+                Action::make('requestDelete')
+                    ->label('Delete')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->visible(fn (Certificate $r) => ! $r->trashed() && ! $r->deletionRequested()
+                        && auth()->user()->cannot('delete', $r) && auth()->user()->can('requestDelete', $r))
+                    ->modalHeading(fn (Certificate $r) => "Are you sure you want to delete this certificate ({$r->code})?")
+                    ->modalDescription('You cannot delete certificates directly. This will unpublish the certificate at once and send it to an Admin, who will delete it or publish it again.')
+                    ->action(function (Certificate $r) {
+                        app(CertificateManager::class)->requestDeletion(auth()->user(), $r);
+                        Notification::make()->success()->title('Deletion requested')
+                            ->body('The certificate is unpublished and waiting for an Admin to review.')->send();
+                    }),
                 RestoreAction::make(),
             ]);
     }

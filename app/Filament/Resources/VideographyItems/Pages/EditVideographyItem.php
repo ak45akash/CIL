@@ -101,6 +101,19 @@ class EditVideographyItem extends EditRecord
                         $this->run(fn () => $manager->changeCode(auth()->user(), $record, $code), "Code changed to {$code}", redirectTo: $code);
                     }),
                 DeleteAction::make()->modalDescription('The video is hidden everywhere and moved to “Deleted”, where it can be restored. Its code is never reused.'),
+                Action::make('requestDelete')
+                    ->label('Delete')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->visible(fn (VideographyItem $record) => ! $record->trashed() && ! $record->deletionRequested()
+                        && auth()->user()->cannot('delete', $record) && auth()->user()->can('requestDelete', $record))
+                    ->modalHeading(fn (VideographyItem $record) => "Are you sure you want to delete this video ({$record->video_code})?")
+                    ->modalDescription('You cannot delete videos directly. This will unpublish the video at once and send it to an Admin, who will delete it or publish it again.')
+                    ->action(fn (VideographyItem $record) => $this->run(
+                        fn () => $manager->requestDeletion(auth()->user(), $record),
+                        'Deletion requested — unpublished for Admin review',
+                    )),
                 RestoreAction::make(),
             ]),
         ];

@@ -103,6 +103,31 @@ class CertificateManager
     }
 
     /**
+     * A manager without delete rights asks for deletion: the certificate is
+     * unpublished at once and marked, so an Admin can delete it for real or
+     * publish it again. It is never deleted here.
+     */
+    public function requestDeletion(User $actor, Certificate $certificate): Certificate
+    {
+        if ($actor->cannot('requestDelete', $certificate)) {
+            throw new AuthorizationException('You do not have permission to request certificate deletion.');
+        }
+
+        $certificate->forceFill([
+            'status' => CertificateStatus::Draft,
+            'deletion_requested_at' => now(),
+            'deletion_requested_by' => $actor->id,
+            'updated_by' => $actor->id,
+        ])->save();
+
+        activity('certificates')->performedOn($certificate)->causedBy($actor)->event('deletion_requested')
+            ->withProperties(['code' => $certificate->code])
+            ->log("Deletion requested (unpublished for Admin review): {$certificate->code}");
+
+        return $certificate;
+    }
+
+    /**
      * Give a certificate a new code. The old code becomes an alias so links and
      * QR codes printed with it keep working.
      */
@@ -213,6 +238,9 @@ class CertificateManager
         $certificate->forceFill([
             'status' => $status,
             'published_at' => $status === CertificateStatus::Published ? ($certificate->published_at ?? now()) : $certificate->published_at,
+            // Publishing again answers a deletion request: the mark clears.
+            'deletion_requested_at' => $status === CertificateStatus::Published ? null : $certificate->deletion_requested_at,
+            'deletion_requested_by' => $status === CertificateStatus::Published ? null : $certificate->deletion_requested_by,
             'updated_by' => $actor->id,
         ])->save();
 

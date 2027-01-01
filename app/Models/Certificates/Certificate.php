@@ -35,6 +35,7 @@ class Certificate extends Model implements UsesMedia
             'status' => CertificateStatus::class,
             'issue_date' => 'date',
             'published_at' => 'datetime',
+            'deletion_requested_at' => 'datetime',
             'details' => 'array',
             'report_public' => 'boolean',
         ];
@@ -63,6 +64,16 @@ class Certificate extends Model implements UsesMedia
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by')->withTrashed();
+    }
+
+    public function deletionRequester(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'deletion_requested_by')->withTrashed();
+    }
+
+    public function deletionRequested(): bool
+    {
+        return $this->deletion_requested_at !== null;
     }
 
     public function scopePublished(Builder $query): void
@@ -147,7 +158,7 @@ class Certificate extends Model implements UsesMedia
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()->useLogName('certificates')
-            ->logOnly(['code', 'issue_date', 'reference', 'status', 'details', 'report_media_id', 'image_media_id', 'report_public', 'terms'])
+            ->logOnly(['code', 'issue_date', 'reference', 'status', 'details', 'report_media_id', 'image_media_id', 'report_public', 'terms', 'deletion_requested_at', 'deletion_requested_by'])
             ->logOnlyDirty()->dontLogEmptyChanges();
     }
 }

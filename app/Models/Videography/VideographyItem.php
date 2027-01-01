@@ -35,6 +35,7 @@ class VideographyItem extends Model implements UsesMedia
             'status' => VideographyStatus::class,
             'code_date' => 'date',
             'published_at' => 'datetime',
+            'deletion_requested_at' => 'datetime',
             'details' => 'array',
             'hidden_fields' => 'array',
         ];
@@ -58,6 +59,16 @@ class VideographyItem extends Model implements UsesMedia
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by')->withTrashed();
+    }
+
+    public function deletionRequester(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'deletion_requested_by')->withTrashed();
+    }
+
+    public function deletionRequested(): bool
+    {
+        return $this->deletion_requested_at !== null;
     }
 
     public function scopePublished(Builder $query): void
@@ -178,7 +189,7 @@ class VideographyItem extends Model implements UsesMedia
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()->useLogName('videography')
-            ->logOnly(['video_code', 'video_id', 'title', 'status', 'details', 'hidden_fields', 'video_media_id', 'poster_media_id', 'terms'])
+            ->logOnly(['video_code', 'video_id', 'title', 'status', 'details', 'hidden_fields', 'video_media_id', 'poster_media_id', 'terms', 'deletion_requested_at', 'deletion_requested_by'])
             ->logOnlyDirty()->dontLogEmptyChanges();
     }
 }

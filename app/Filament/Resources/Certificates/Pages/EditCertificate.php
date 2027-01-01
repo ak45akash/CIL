@@ -81,7 +81,7 @@ class EditCertificate extends EditRecord
                     ->label('Unpublish (back to draft)')
                     ->icon(Heroicon::OutlinedEyeSlash)
                     ->requiresConfirmation()
-                    ->modalDescription('Anyone checking this code will see “No matching public record found”.')
+                    ->modalDescription('Anyone checking this code will see “No data found. Please check your certificate / report / video code.”')
                     ->visible(fn (Certificate $record) => $record->status === CertificateStatus::Published && auth()->user()->can('publish', $record))
                     ->action(fn (Certificate $record) => $this->run(fn () => $manager->unpublish(auth()->user(), $record), 'Certificate unpublished')),
                 Action::make('archive')
@@ -111,6 +111,19 @@ class EditCertificate extends EditRecord
                         redirectTo: $data['code'],
                     )),
                 DeleteAction::make()->modalDescription('The certificate is hidden everywhere and moved to “Deleted”, where it can be restored. Its code is never reused.'),
+                Action::make('requestDelete')
+                    ->label('Delete')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->visible(fn (Certificate $record) => ! $record->trashed() && ! $record->deletionRequested()
+                        && auth()->user()->cannot('delete', $record) && auth()->user()->can('requestDelete', $record))
+                    ->modalHeading(fn (Certificate $record) => "Are you sure you want to delete this certificate ({$record->code})?")
+                    ->modalDescription('You cannot delete certificates directly. This will unpublish the certificate at once and send it to an Admin, who will delete it or publish it again.')
+                    ->action(fn (Certificate $record) => $this->run(
+                        fn () => $manager->requestDeletion(auth()->user(), $record),
+                        'Deletion requested — unpublished for Admin review',
+                    )),
                 RestoreAction::make(),
             ]),
         ];

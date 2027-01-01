@@ -47,6 +47,12 @@ class CertificatePolicy
         return $actor->can('certificates.import');
     }
 
+    /** Managers without delete rights can request deletion; the record is unpublished for Admin review. */
+    public function requestDelete(User $actor, Certificate $certificate): bool
+    {
+        return $actor->can('certificates.request_delete') && ! $certificate->trashed();
+    }
+
     public function delete(User $actor, Certificate $certificate): bool
     {
         return $actor->can('certificates.delete');

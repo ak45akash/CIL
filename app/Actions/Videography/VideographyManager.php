@@ -96,6 +96,31 @@ class VideographyManager
         return $this->setStatus($actor, $item, VideographyStatus::Archived, 'archived', 'Video archived');
     }
 
+    /**
+     * A manager without delete rights asks for deletion: the video is
+     * unpublished at once and marked, so an Admin can delete it for real or
+     * publish it again. It is never deleted here.
+     */
+    public function requestDeletion(User $actor, VideographyItem $item): VideographyItem
+    {
+        if ($actor->cannot('requestDelete', $item)) {
+            throw new AuthorizationException('You do not have permission to request video deletion.');
+        }
+
+        $item->forceFill([
+            'status' => VideographyStatus::Draft,
+            'deletion_requested_at' => now(),
+            'deletion_requested_by' => $actor->id,
+            'updated_by' => $actor->id,
+        ])->save();
+
+        activity('videography')->performedOn($item)->causedBy($actor)->event('deletion_requested')
+            ->withProperties(['video_code' => $item->video_code])
+            ->log("Deletion requested (unpublished for Admin review): {$item->video_code}");
+
+        return $item;
+    }
+
     /** Only for videos that have never been published (no links can exist yet). */
     public function changeCode(User $actor, VideographyItem $item, string $newCode): VideographyItem
     {
@@ -217,6 +242,9 @@ class VideographyManager
         $item->forceFill([
             'status' => $status,
             'published_at' => $status === VideographyStatus::Published ? ($item->published_at ?? now()) : $item->published_at,
+            // Publishing again answers a deletion request: the mark clears.
+            'deletion_requested_at' => $status === VideographyStatus::Published ? null : $item->deletion_requested_at,
+            'deletion_requested_by' => $status === VideographyStatus::Published ? null : $item->deletion_requested_by,
             'updated_by' => $actor->id,
         ])->save();
 

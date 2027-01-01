@@ -34,11 +34,26 @@
                     @endforeach
                 </ul>
             @else
-                <x-ui.alert tone="warning" title="No matching public record found" class="max-w-xl">
-                    @if ($code)We could not find a published report or product video with the number <strong class="font-semibold">{{ $code }}</strong>.@else That number is not in a valid format.@endif
-                    Check that it is typed exactly as printed. If it still cannot be found, please
-                    <a class="link" href="{{ url(config('cil.pages.contact.path')) }}">contact us</a>.
-                </x-ui.alert>
+                @php $settings = app(\App\Support\SiteSettings::class); @endphp
+                {{-- Themed panel (navy/cream/gold tokens follow light and dark), not an error box. --}}
+                <div class="max-w-xl rounded-sm border border-line bg-ivory px-6 py-8 sm:px-8">
+                    <p class="eyebrow">Verification</p>
+                    <div class="hairline mt-3"></div>
+                    <h2 class="mt-5 text-2xl leading-snug sm:text-3xl">No data found. Please check your certificate / report / video code.</h2>
+                    <p class="mt-4 leading-relaxed text-muted">
+                        @if ($code)We could not find a published certificate, report or product video with the code <strong class="font-semibold text-ink">{{ $code }}</strong>.@else That code is not in a valid format.@endif
+                        Please check that it is typed exactly as printed on your card, then try again below.
+                    </p>
+                    <x-records.search-form :code="$code" id="verify-code-again" class="mt-7" />
+                    <p class="mt-7 border-t border-line pt-5 text-sm leading-relaxed text-muted">
+                        Still cannot find it? Please
+                        <a class="link" href="{{ url(config('cil.pages.contact.path')) }}">contact us</a>@if ($settings->get('contact_phone'))
+                            on <a class="link" href="{{ $settings->phoneHref() }}">{{ $settings->get('contact_phone') }}</a>@endif
+                        @if ($settings->whatsappUrl())
+                            or <a class="link" href="{{ $settings->whatsappUrl() }}" target="_blank" rel="noopener noreferrer">chat on WhatsApp</a>@endif
+                        and we will help you.
+                    </p>
+                </div>
             @endif
         </section>
     @endif
