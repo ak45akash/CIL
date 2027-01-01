@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Enums\StaffRole;
+use App\Models\System\PackageUpdateReport;
 use App\Support\Health\HealthChecks;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -37,6 +38,12 @@ class SiteHealthPage extends Page
     public function results(): array
     {
         return collect(app(HealthChecks::class)->run())->groupBy('group')->all();
+    }
+
+    /** Latest stored package update / security check (Super Admin only page). */
+    public function packageReport(): ?PackageUpdateReport
+    {
+        return PackageUpdateReport::latestReport();
     }
 
     protected function getHeaderActions(): array

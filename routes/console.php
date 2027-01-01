@@ -19,3 +19,8 @@ Schedule::command('activitylog:clean --force')->dailyAt('03:15');
 
 // Forget failed-job records older than 30 days.
 Schedule::command('queue:prune-failed --hours=720')->daily();
+
+// Package updates + security advisories for the Super Admin health page.
+// App timezone is Asia/Kolkata, so these are 08:00 and 20:00 IST. Emails go
+// out only when a security advisory affects an installed version.
+Schedule::command('cil:check-package-updates')->twiceDaily(8, 20)->name('package-update-check');
