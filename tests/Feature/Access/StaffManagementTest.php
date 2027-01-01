@@ -119,6 +119,116 @@ class StaffManagementTest extends TestCase
         ]));
     }
 
+    public function test_new_staff_member_is_invited_until_first_sign_in_then_active(): void
+    {
+        Mail::fake();
+
+        Livewire::test(CreateUser::class)
+            ->fillForm([
+                'name' => 'Invite Test',
+                'email' => 'invite-test@cilindia.in',
+                'password' => 'a-secure-pass-123',
+                'roles' => ['content_editor'],
+                'direct_permissions' => [],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $user = User::where('email', 'invite-test@cilindia.in')->firstOrFail();
+
+        // Invite sent, never signed in: shown as Invited, not Active.
+        $this->assertSame('Invited', $user->staffStatus());
+        $this->assertNotNull($user->invited_at);
+        $this->assertNull($user->last_login_at);
+
+        Livewire::test(ListUsers::class)
+            ->assertCanSeeTableRecords([$user])
+            ->assertTableActionVisible('resendInvite', $user);
+
+        // First sign-in makes them Active and hides the resend action.
+        auth()->logout();
+        $this->assertTrue(auth()->attempt([
+            'email' => 'invite-test@cilindia.in',
+            'password' => 'a-secure-pass-123',
+        ]));
+
+        $this->assertSame('Active', $user->fresh()->staffStatus());
+        $this->assertNotNull($user->fresh()->last_login_at);
+
+        $this->actingAs($this->admin);
+        Livewire::test(ListUsers::class)
+            ->assertTableActionHidden('resendInvite', $user->fresh());
+    }
+
+    public function test_resend_invite_replaces_the_expired_link_and_login_activates(): void
+    {
+        Mail::fake();
+
+        Livewire::test(CreateUser::class)
+            ->fillForm([
+                'name' => 'Invite Test',
+                'email' => 'invite-test@cilindia.in',
+                'password' => 'a-secure-pass-123',
+                'roles' => ['content_editor'],
+                'direct_permissions' => [],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $user = User::where('email', 'invite-test@cilindia.in')->firstOrFail();
+        $firstUrl = null;
+        Mail::assertSent(StaffWelcome::class, function (StaffWelcome $mail) use (&$firstUrl) {
+            $firstUrl = $mail->setPasswordUrl;
+
+            return true;
+        });
+
+        // Simulate the first link expiring: its token no longer works.
+        \Illuminate\Support\Facades\DB::table('password_reset_tokens')
+            ->where('email', 'invite-test@cilindia.in')
+            ->update(['created_at' => now()->subDays(2)]);
+
+        // Admin resends the invite from the staff list.
+        Livewire::test(ListUsers::class)
+            ->callTableAction('resendInvite', $user);
+
+        $secondUrl = null;
+        Mail::assertSent(StaffWelcome::class, 2);
+        foreach (Mail::sent(StaffWelcome::class) as $mail) {
+            $secondUrl = $mail->setPasswordUrl;
+        }
+        $this->assertNotSame($firstUrl, $secondUrl);
+        $this->assertNotNull($user->fresh()->invited_at);
+
+        // The new link opens and sets the password; the old token is dead.
+        auth()->logout();
+        $this->get($secondUrl)->assertOk();
+
+        parse_str((string) parse_url((string) $firstUrl, PHP_URL_QUERY), $oldQuery);
+        $this->assertFalse(\Illuminate\Support\Facades\Password::broker()->tokenExists(
+            $user,
+            $oldQuery['token'],
+        ));
+
+        parse_str((string) parse_url((string) $secondUrl, PHP_URL_QUERY), $query);
+        Livewire::test(\Filament\Auth\Pages\PasswordReset\ResetPassword::class, [
+            'email' => $query['email'],
+            'token' => $query['token'],
+        ])
+            ->fillForm([
+                'password' => 'my-own-new-pass-789',
+                'passwordConfirmation' => 'my-own-new-pass-789',
+            ])
+            ->call('resetPassword')
+            ->assertHasNoFormErrors();
+
+        $this->assertTrue(auth()->attempt([
+            'email' => 'invite-test@cilindia.in',
+            'password' => 'my-own-new-pass-789',
+        ]));
+        $this->assertSame('Active', $user->fresh()->staffStatus());
+    }
+
     public function test_weak_passwords_and_missing_roles_are_rejected(): void
     {
         Livewire::test(CreateUser::class)

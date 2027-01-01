@@ -2,15 +2,10 @@
 
 namespace App\Actions\Staff;
 
-use App\Mail\StaffWelcome;
 use App\Models\User;
 use App\Support\Access\Permissions;
 use App\Support\Access\SuperAdminGuard;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Facades\URL;
 
 /**
  * Creates or updates a staff account, including roles and direct permissions.
@@ -90,35 +85,12 @@ class SaveStaffMember
         });
 
         if ($creating) {
-            $this->sendWelcomeEmail($staff);
+            // New staff get a welcome/invite email with the login link and a
+            // set-password link. They show as "Invited" in the staff list
+            // until their first sign-in makes them "Active".
+            app(SendStaffInvite::class)->send($staff);
         }
 
         return $staff;
-    }
-
-    /** New staff get a welcome email with the login link and a set-password link. */
-    private function sendWelcomeEmail(User $staff): void
-    {
-        try {
-            $token = Password::broker()->createToken($staff);
-
-            Mail::to($staff->email)->send(new StaffWelcome(
-                staff: $staff->fresh(),
-                loginUrl: url('/admin/login'),
-                // Filament's reset page only accepts signed URLs (the same
-                // signature its own forgot-password email carries); a plain
-                // route() link is rejected with 403 Invalid signature.
-                setPasswordUrl: URL::signedRoute('filament.admin.auth.password-reset.reset', [
-                    'token' => $token,
-                    'email' => $staff->email,
-                ]),
-            ));
-
-            activity('staff')->performedOn($staff)->event('welcome_email_sent')
-                ->log('Welcome email sent');
-        } catch (\Throwable $e) {
-            // The account is created either way; a mail failure must not undo it.
-            Log::error('Staff welcome email failed', ['user_id' => $staff->id, 'error' => $e->getMessage()]);
-        }
     }
 }

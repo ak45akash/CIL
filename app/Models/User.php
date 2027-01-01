@@ -36,6 +36,7 @@ class User extends Authenticatable implements FilamentUser, HasName, MustVerifyE
         return [
             'email_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'invited_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
         ];
@@ -65,6 +66,34 @@ class User extends Authenticatable implements FilamentUser, HasName, MustVerifyE
     public function getFilamentName(): string
     {
         return $this->name;
+    }
+
+    /** True once the staff member has signed in at least once. */
+    public function hasSignedIn(): bool
+    {
+        return $this->last_login_at !== null;
+    }
+
+    /**
+     * Staff list status: "Invited" from when the invite email is sent until
+     * the first sign-in, then "Active". Deactivated accounts say so plainly.
+     */
+    public function staffStatus(): string
+    {
+        if (! $this->is_active) {
+            return 'Deactivated';
+        }
+
+        return $this->hasSignedIn() ? 'Active' : 'Invited';
+    }
+
+    public function staffStatusColor(): string
+    {
+        return match ($this->staffStatus()) {
+            'Active' => 'success',
+            'Invited' => 'warning',
+            default => 'danger',
+        };
     }
 
     public function isSuperAdmin(): bool

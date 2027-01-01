@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Users\Tables;
 
 use App\Actions\Staff\RemoveStaffMember;
+use App\Actions\Staff\SendStaffInvite;
 use App\Actions\Staff\SetStaffActive;
 use App\Exceptions\LastSuperAdminException;
 use App\Filament\Support\AccessOptions;
@@ -13,7 +14,6 @@ use Filament\Actions\EditAction;
 use Filament\Actions\RestoreAction;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
@@ -36,14 +36,34 @@ class UsersTable
                     ->label('Roles')
                     ->badge()
                     ->formatStateUsing(fn (string $state): string => AccessOptions::roleLabel($state)),
-                IconColumn::make('is_active')->label('Active')->boolean()->sortable(),
+                TextColumn::make('staff_status')
+                    ->label('Status')
+                    ->badge()
+                    ->state(fn (User $record): string => $record->staffStatus())
+                    ->color(fn (User $record): string => $record->staffStatusColor())
+                    ->description(fn (User $record): ?string => $record->staffStatus() === 'Invited'
+                        ? 'Invite sent, not signed in yet'
+                        : null),
                 TextColumn::make('last_login_at')->label('Last sign-in')->since()->sortable()
                     ->placeholder('Never'),
                 TextColumn::make('created_at')->dateTime('d M Y')->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                TernaryFilter::make('is_active')->label('Active'),
+                SelectFilter::make('staff_status')
+                    ->label('Status')
+                    ->options([
+                        'invited' => 'Invited (not signed in yet)',
+                        'active' => 'Active (has signed in)',
+                        'deactivated' => 'Deactivated',
+                    ])
+                    ->query(fn ($query, array $data) => match ($data['value'] ?? null) {
+                        'invited' => $query->where('is_active', true)->whereNull('last_login_at'),
+                        'active' => $query->where('is_active', true)->whereNotNull('last_login_at'),
+                        'deactivated' => $query->where('is_active', false),
+                        default => $query,
+                    }),
+                TernaryFilter::make('is_active')->label('Access enabled'),
                 SelectFilter::make('roles')
                     ->relationship('roles', 'name')
                     ->getOptionLabelFromRecordUsing(fn ($record) => AccessOptions::roleLabel($record->name))
@@ -53,10 +73,45 @@ class UsersTable
             ])
             ->recordActions([
                 EditAction::make(),
+                self::resendInviteAction(),
                 self::toggleActiveAction(),
                 self::removeAction(),
                 self::restoreAction(),
             ]);
+    }
+
+    /**
+     * Resends the invite email with a fresh set-password link. Shown while
+     * the staff member has never signed in, e.g. when the first link expired.
+     */
+    public static function resendInviteAction(): Action
+    {
+        return Action::make('resendInvite')
+            ->label('Resend invite')
+            ->icon(Heroicon::OutlinedEnvelope)
+            ->color('warning')
+            ->requiresConfirmation()
+            ->modalHeading(fn (User $record): string => "Resend invite to {$record->name}?")
+            ->modalDescription(fn (User $record): string => "A new invite email with a fresh set-password link will be sent to {$record->email}. Any earlier link will stop working.")
+            ->visible(fn (User $record): bool => ! $record->trashed()
+                && $record->is_active
+                && ! $record->hasSignedIn()
+                && (auth()->user()?->can('update', $record) ?? false))
+            ->action(function (User $record): void {
+                $sent = app(SendStaffInvite::class)->handle(auth()->user(), $record);
+
+                if ($sent) {
+                    Notification::make()->success()
+                        ->title('Invite resent')
+                        ->body("A new invite email has been sent to {$record->email}.")
+                        ->send();
+                } else {
+                    Notification::make()->danger()
+                        ->title('Invite could not be sent')
+                        ->body('The email failed to send. Please try again in a few minutes.')
+                        ->send();
+                }
+            });
     }
 
     public static function toggleActiveAction(): Action
