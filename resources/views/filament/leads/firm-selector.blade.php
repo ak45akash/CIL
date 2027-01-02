@@ -1,3 +1,11 @@
+<div class="space-y-6">
+    {{-- Keep the normal page heading and actions (Add lead, Import, Download);
+         overriding the header would otherwise hide them. --}}
+    <x-filament-panels::header
+        :actions="$this->getCachedHeaderActions()"
+        heading="Leads"
+    />
+
 <div class="rounded-xl bg-amber-50 p-4 shadow-sm ring-2 ring-amber-500/60 dark:bg-gray-900 dark:ring-amber-400/50 sm:p-5">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -25,4 +33,5 @@
             </svg>
         </div>
     </div>
+</div>
 </div>

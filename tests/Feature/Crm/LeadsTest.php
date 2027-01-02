@@ -140,6 +140,9 @@ class LeadsTest extends TestCase
             // One dropdown at the top, one status column — no separate
             // SMJ / CIL India columns any more.
             ->assertSee('Select firm')
+            ->assertSee('Add lead')
+            ->assertSee('Import from Excel')
+            ->assertSee('Download Excel')
             ->assertTableColumnExists('status')
             ->assertTableColumnExists('follow_up')
             ->assertTableColumnExists('latest_comment')
