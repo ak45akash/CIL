@@ -2,16 +2,19 @@
 
 namespace App\Filament\Resources\Leads;
 
+use App\Enums\LeadPriority;
 use App\Enums\LeadStatus;
 use App\Enums\SubFirm;
 use App\Filament\Resources\Leads\Pages\CreateLead;
 use App\Filament\Resources\Leads\Pages\EditLead;
 use App\Filament\Resources\Leads\Pages\ListLeads;
 use App\Filament\Resources\Leads\RelationManagers\LeadCommentsRelationManager;
+use App\Filament\Resources\Leads\RelationManagers\LeadTimelineRelationManager;
 use App\Models\Crm\Lead;
 use App\Models\Crm\LeadFirmState;
 use App\Models\User;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\RestoreAction;
@@ -69,7 +72,15 @@ class LeadResource extends Resource
                             Lead::normalizePhone((string) $get('phone')),
                         ),
                     )
-                    ->validationMessages(['unique' => 'A lead with this phone number already exists.']),
+                    ->validationMessages(['unique' => 'A lead with this phone number already exists.'])
+                    ->live(onBlur: true)
+                    ->helperText(function (Get $get, ?Lead $record) {
+                        $duplicate = Lead::duplicateForPhone((string) $get('phone'), $record?->id);
+
+                        return $duplicate
+                            ? '⚠ Duplicate: this phone number already belongs to '.$duplicate->firm_name.($duplicate->city ? ' ('.$duplicate->city.')' : '').'. Saving will be blocked.'
+                            : null;
+                    }),
                 TextInput::make('email')
                     ->label('Email (optional)')
                     ->email()
@@ -78,6 +89,11 @@ class LeadResource extends Resource
                     ->maxLength(120),
                 TextInput::make('state')
                     ->maxLength(120),
+                Select::make('priority')
+                    ->label('Priority')
+                    ->options(LeadPriority::options())
+                    ->default(LeadPriority::Medium->value)
+                    ->required(),
                 Select::make('assigned_to')
                     ->label('Assigned to')
                     ->options(fn () => User::where('is_active', true)
@@ -85,7 +101,7 @@ class LeadResource extends Resource
                         ->orderBy('name')
                         ->pluck('name', 'id'))
                     ->searchable()
-                    ->visible(fn () => auth()->user()?->can('staff.view') ?? false),
+                    ->placeholder('Not assigned'),
             ]),
             Section::make('Sub-firm contact')
                 ->description('CIL India and SMJ contact the same lead separately, with their own status, follow-up and comments. The firm is picked once, in the Select firm dropdown above the leads list — it cannot be changed inside a lead. To see the other firm, go back to the list and pick it there.')
@@ -205,7 +221,12 @@ class LeadResource extends Resource
                     ->wrap()
                     ->placeholder('—')
                     ->toggleable(),
-                TextColumn::make('assignee.name')->label('Assigned to')->placeholder('—')->toggleable(),
+                TextColumn::make('priority')
+                    ->badge()
+                    ->formatStateUsing(fn (LeadPriority $state) => $state->label())
+                    ->color(fn (LeadPriority $state) => $state->color())
+                    ->sortable(),
+                TextColumn::make('assignee.name')->label('Assigned to')->placeholder('Not assigned'),
                 TextColumn::make('created_at')->label('Added')->date('d M Y')->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
@@ -231,14 +252,21 @@ class LeadResource extends Resource
                     ->options(fn () => Lead::query()->whereNotNull('city')->where('city', '!=', '')
                         ->distinct()->orderBy('city')->pluck('city', 'city')->all())
                     ->searchable(),
+                SelectFilter::make('priority')
+                    ->options(LeadPriority::options()),
                 SelectFilter::make('assigned_to')
                     ->label('Assigned to')
                     ->options(fn () => User::whereHas('roles', fn (Builder $query) => $query->whereIn('name', ['help_desk', 'admin', 'super_admin']))
-                        ->orderBy('name')->pluck('name', 'id')->all())
-                    ->visible(fn () => auth()->user()?->can('staff.view') ?? false),
+                        ->orderBy('name')->pluck('name', 'id')->all()),
                 TrashedFilter::make()->label('Deleted'),
             ])
             ->recordActions([
+                Action::make('whatsapp')
+                    ->label('WhatsApp')
+                    ->icon(Heroicon::OutlinedChatBubbleLeftRight)
+                    ->color('success')
+                    ->url(fn (Lead $record) => $record->whatsappUrl())
+                    ->openUrlInNewTab(),
                 EditAction::make()->label('Open')
                     ->url(fn (Lead $record, $livewire) => static::getUrl('edit', [
                         'record' => $record,
@@ -253,6 +281,7 @@ class LeadResource extends Resource
     {
         return [
             LeadCommentsRelationManager::class,
+            LeadTimelineRelationManager::class,
         ];
     }
 

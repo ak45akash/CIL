@@ -2,6 +2,7 @@
 
 namespace App\Models\Crm;
 
+use App\Enums\LeadPriority;
 use App\Enums\LeadStatus;
 use App\Enums\SubFirm;
 use App\Models\User;
@@ -18,6 +19,11 @@ class Lead extends Model
 
     protected $guarded = ['id', 'phone_normalized'];
 
+    protected function casts(): array
+    {
+        return ['priority' => LeadPriority::class];
+    }
+
     protected static function booted(): void
     {
         static::saving(function (Lead $lead) {
@@ -31,6 +37,21 @@ class Lead extends Model
                     'firm' => $firm,
                     'status' => LeadStatus::New,
                 ]);
+            }
+            LeadActivity::record($lead, 'created', 'Lead added');
+            if ($lead->assigned_to) {
+                LeadActivity::record($lead, 'assigned', 'Assigned to '.($lead->assignee?->name ?? 'staff'));
+            }
+        });
+
+        static::updated(function (Lead $lead) {
+            if ($lead->wasChanged('assigned_to')) {
+                LeadActivity::record($lead, 'assigned', $lead->assigned_to
+                    ? 'Assigned to '.($lead->assignee?->name ?? 'staff')
+                    : 'Assignment removed');
+            }
+            if ($lead->wasChanged('priority')) {
+                LeadActivity::record($lead, 'priority', 'Priority set to '.$lead->priority->label());
             }
         });
     }
@@ -64,6 +85,31 @@ class Lead extends Model
         );
     }
 
+    public function activities(): HasMany
+    {
+        return $this->hasMany(LeadActivity::class)->latest();
+    }
+
+    /** One-click WhatsApp chat for this lead's phone number. */
+    public function whatsappUrl(): string
+    {
+        return 'https://wa.me/91'.$this->phone_normalized;
+    }
+
+    /** An existing lead with the same phone, written any way, if any. */
+    public static function duplicateForPhone(string $phone, ?int $ignoreId = null): ?static
+    {
+        $normalized = self::normalizePhone($phone);
+        if ($normalized === '') {
+            return null;
+        }
+
+        return static::withTrashed()
+            ->where('phone_normalized', $normalized)
+            ->when($ignoreId, fn ($query) => $query->whereKeyNot($ignoreId))
+            ->first();
+    }
+
     public function comments(): HasMany
     {
         return $this->hasMany(LeadComment::class)->latest();
@@ -94,7 +140,7 @@ class Lead extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['firm_name', 'phone', 'email', 'city', 'state', 'assigned_to'])
+            ->logOnly(['firm_name', 'phone', 'email', 'city', 'state', 'assigned_to', 'priority'])
             ->logOnlyDirty()
             ->dontLogEmptyChanges();
     }

@@ -22,16 +22,33 @@ class LeadFirmState extends Model
             'status' => LeadStatus::class,
             'follow_up_at' => 'datetime',
             'follow_up_reminded_at' => 'datetime',
+            'converted_at' => 'datetime',
         ];
     }
 
     protected static function booted(): void
     {
-        // A new follow-up time needs a fresh reminder email.
+        static::saving(function (LeadFirmState $state) {
+            if ($state->status === LeadStatus::Converted) {
+                $state->converted_at ??= now();
+            } else {
+                $state->converted_at = null;
+            }
+        });
+
         static::updated(function (LeadFirmState $state) {
+            // A new follow-up time needs a fresh reminder email.
             if ($state->wasChanged('follow_up_at')) {
                 static::whereKey($state->getKey())->update(['follow_up_reminded_at' => null]);
                 $state->follow_up_reminded_at = null;
+            }
+            if ($state->wasChanged('status')) {
+                LeadActivity::record($state->lead, 'status',
+                    'Status changed to '.$state->status->label(), $state->firm);
+            }
+            if ($state->wasChanged('follow_up_at') && $state->follow_up_at) {
+                LeadActivity::record($state->lead, 'follow_up',
+                    'Follow-up set for '.$state->follow_up_at->format('d M Y, h:i A'), $state->firm);
             }
         });
     }

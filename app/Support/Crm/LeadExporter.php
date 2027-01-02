@@ -24,6 +24,8 @@ class LeadExporter
         'email' => 'Email',
         'city' => 'City',
         'state' => 'State',
+        'priority' => 'Priority',
+        'assigned_to' => 'Assigned to',
         'sub_firm' => 'Sub-firm',
         'status' => 'Status',
         'follow_up' => 'Follow-up',
@@ -50,7 +52,7 @@ class LeadExporter
         $writer->openToFile($path);
         $writer->addRow(Row::fromValues(array_map(fn (string $c) => self::COLUMNS[$c], $columns)));
 
-        $query->with(['firmStates', 'comments.author'])
+        $query->with(['firmStates', 'comments.author', 'assignee'])
             ->chunk(500, function ($leads) use ($writer, $columns, $perFirm) {
                 foreach ($leads as $lead) {
                     $firms = $perFirm ? SubFirm::cases() : [null];
@@ -79,6 +81,8 @@ class LeadExporter
             'email' => $lead->email ?? '',
             'city' => $lead->city ?? '',
             'state' => $lead->state ?? '',
+            'priority' => $lead->priority->label(),
+            'assigned_to' => $lead->assignee?->name ?? '',
             'sub_firm' => $firm?->label() ?? '',
             'status' => $state?->status->label() ?? '',
             'follow_up' => $state?->follow_up_at?->format('d M Y, h:i A') ?? '',
