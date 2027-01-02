@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Certificates;
 
+use App\Filament\Resources\Certificates\Pages\BulkUploadCertificatesPage;
 use App\Filament\Resources\Certificates\Pages\CreateCertificate;
 use App\Filament\Resources\Certificates\Pages\EditCertificate;
 use App\Filament\Resources\Certificates\Pages\ImportCertificates;
@@ -60,6 +61,7 @@ class CertificateResource extends Resource
             'index' => ListCertificates::route('/'),
             'create' => CreateCertificate::route('/create'),
             'import' => ImportCertificates::route('/import'),
+            'bulk-upload' => BulkUploadCertificatesPage::route('/bulk-upload'),
             'edit' => EditCertificate::route('/{record}/edit'),
         ];
     }

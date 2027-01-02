@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\BulkCertificateUploadController;
 use App\Http\Controllers\Admin\ImportDownloadsController;
 use App\Http\Controllers\BlogController;
 use App\Http\Controllers\ContactController;
@@ -77,6 +78,12 @@ Route::middleware(['auth', 'throttle:60,1'])->group(function () {
         ->whereUuid('media')
         ->name('media.download');
 });
+
+// Bulk certificate upload sends one file per request so the screen can show
+// live per-file progress. 100 files per batch, so the throttle allows that.
+Route::middleware(['auth', 'throttle:180,1'])
+    ->post('/admin-uploads/certificates/bulk-one', [BulkCertificateUploadController::class, 'store'])
+    ->name('admin.certificates.bulk-one');
 
 // Staff-only CSV downloads (templates and import error reports).
 Route::middleware(['auth', 'throttle:30,1'])->prefix('admin-downloads')->name('admin.')->group(function () {

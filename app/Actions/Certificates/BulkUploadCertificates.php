@@ -28,58 +28,84 @@ class BulkUploadCertificates
 
     /**
      * @param  iterable<array{path: string, name: string}>  $files
-     * @return array{created: list<Certificate>, failed: list<string>}
+     * @return array{created: list<Certificate>, failed: list<string>, results: list<array{name: string, code: string, status: string, message: ?string}>}
      */
     public function handle(User $actor, iterable $files): array
+    {
+        $created = [];
+        $failed = [];
+        $results = [];
+
+        foreach ($files as $file) {
+            $result = $this->handleOne($actor, $file);
+            $results[] = [
+                'name' => $result['name'],
+                'code' => $result['code'],
+                'status' => $result['status'],
+                'message' => $result['message'],
+            ];
+
+            if ($result['status'] === 'created') {
+                $created[] = $result['certificate'];
+            } else {
+                $failed[] = "{$result['name']}: {$result['message']}";
+            }
+        }
+
+        return ['created' => $created, 'failed' => $failed, 'results' => $results];
+    }
+
+    /**
+     * Upload a single certificate file so the bulk screen can report each
+     * file as it finishes. A failure is returned, never thrown, so the rest
+     * of the batch carries on.
+     *
+     * @param  array{path: string, name: string}  $file
+     * @return array{name: string, code: string, status: string, message: ?string, certificate: ?Certificate}
+     */
+    public function handleOne(User $actor, array $file): array
     {
         if ($actor->cannot('create', Certificate::class)) {
             throw new AuthorizationException;
         }
 
-        $created = [];
-        $failed = [];
+        $name = basename((string) $file['name']);
+        $stem = pathinfo($name, PATHINFO_FILENAME);
 
-        foreach ($files as $file) {
-            $name = basename((string) $file['name']);
-            $stem = pathinfo($name, PATHINFO_FILENAME);
+        try {
+            $stem = CertificateCode::validateName($stem);
+
+            if (CertificateCode::isTaken($stem)) {
+                throw new CertificateCodeException("The ID {$stem} already exists. The file was not renamed; check the file name and upload it with its correct ID.");
+            }
+
+            $media = $this->store->handle($actor, (string) $file['path'], $name, ['is_public' => false]);
+
+            if (! in_array($media->mime_type, ['image/jpeg', 'application/pdf'], true)) {
+                $this->discard($actor, $media);
+                throw new CertificateCodeException('Only a JPEG image or a PDF file can be uploaded as a certificate.');
+            }
 
             try {
-                $stem = CertificateCode::validateName($stem);
-
-                if (CertificateCode::isTaken($stem)) {
-                    throw new CertificateCodeException("The ID {$stem} already exists. The file was not renamed; check the file name and upload it with its correct ID.");
-                }
-
-                $media = $this->store->handle($actor, (string) $file['path'], $name, ['is_public' => false]);
-
-                if (! in_array($media->mime_type, ['image/jpeg', 'application/pdf'], true)) {
-                    $this->discard($actor, $media);
-                    throw new CertificateCodeException('Only a JPEG image or a PDF file can be uploaded as a certificate.');
-                }
-
-                try {
-                    $certificate = $this->certificates->create($actor, [
-                        'report_media_id' => $media->id,
-                        'report_public' => true,
-                    ], null, $stem);
-                } catch (\Throwable $e) {
-                    $this->discard($actor, $media);
-                    throw $e;
-                }
-
-                if ($actor->can('publish', $certificate)) {
-                    $certificate = $this->certificates->publish($actor, $certificate);
-                }
-
-                $created[] = $certificate;
-            } catch (CertificateCodeException|MediaRejectedException $e) {
-                $failed[] = "{$name}: {$e->getMessage()}";
-            } catch (DuplicateMediaException) {
-                $failed[] = "{$name}: this exact file is already in the media library, so it was not uploaded again.";
+                $certificate = $this->certificates->create($actor, [
+                    'report_media_id' => $media->id,
+                    'report_public' => true,
+                ], null, $stem);
+            } catch (\Throwable $e) {
+                $this->discard($actor, $media);
+                throw $e;
             }
-        }
 
-        return ['created' => $created, 'failed' => $failed];
+            if ($actor->can('publish', $certificate)) {
+                $certificate = $this->certificates->publish($actor, $certificate);
+            }
+
+            return ['name' => $name, 'code' => $stem, 'status' => 'created', 'message' => null, 'certificate' => $certificate];
+        } catch (CertificateCodeException|MediaRejectedException $e) {
+            return ['name' => $name, 'code' => $stem, 'status' => 'failed', 'message' => $e->getMessage(), 'certificate' => null];
+        } catch (DuplicateMediaException) {
+            return ['name' => $name, 'code' => $stem, 'status' => 'failed', 'message' => 'This exact file is already in the media library, so it was not uploaded again.', 'certificate' => null];
+        }
     }
 
     /** Remove a just-stored file whose certificate could not be created. */
