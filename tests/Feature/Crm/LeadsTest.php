@@ -245,6 +245,65 @@ class LeadsTest extends TestCase
         $this->assertSame(0, $lead->commentsFor(SubFirm::CilIndia)->count());
     }
 
+    public function test_comments_follow_the_firm_picked_in_the_list_even_when_loaded_lazily(): void
+    {
+        // Regression: the comments relation manager loads lazily in a
+        // separate Livewire request without ?firm=, so it used to fall
+        // back to CIL India — SMJ comments were saved to CIL India and
+        // never showed under SMJ.
+        $actor = $this->staff(StaffRole::SuperAdmin);
+        $lead = Lead::create(['firm_name' => 'Lazy Comment Firm', 'phone' => '9814000023', 'assigned_to' => $actor->id]);
+        $lead->comments()->create(['firm' => SubFirm::Smj, 'user_id' => $actor->id, 'body' => 'SMJ: interested.']);
+        $lead->comments()->create(['firm' => SubFirm::CilIndia, 'user_id' => $actor->id, 'body' => 'CIL India: not called.']);
+
+        $this->actingAs($actor);
+
+        // No ?firm= on the request, but the edit page remembered SMJ.
+        session(['lead_firm' => 'smj']);
+        Livewire::test(LeadCommentsRelationManager::class, [
+            'ownerRecord' => $lead,
+            'pageClass' => EditLead::class,
+        ])
+            ->assertSee('Comments — SMJ')
+            ->assertSee('SMJ: interested.')
+            ->assertDontSee('CIL India: not called.')
+            ->callTableAction('create', data: ['body' => 'SMJ: second call done.'])
+            ->assertHasNoTableActionErrors()
+            ->assertSee('SMJ: second call done.');
+
+        $this->assertSame(2, $lead->commentsFor(SubFirm::Smj)->count());
+        $this->assertSame(1, $lead->commentsFor(SubFirm::CilIndia)->count());
+    }
+
+    public function test_edit_save_shows_saved_result_and_only_touches_selected_firm(): void
+    {
+        $actor = $this->staff(StaffRole::SuperAdmin);
+        $lead = Lead::create(['firm_name' => 'Edit Save Firm', 'phone' => '9814000024', 'city' => 'Ludhiana', 'state' => 'Punjab', 'assigned_to' => $actor->id]);
+        $lead->firmState(SubFirm::Smj)->update(['status' => LeadStatus::Interested]);
+
+        $this->actingAs($actor);
+        Livewire::withQueryParams(['firm' => 'smj'])
+            ->test(EditLead::class, ['record' => $lead->id])
+            ->assertSee('Save lead')
+            ->fillForm([
+                'city' => 'Mohali',
+                'status' => LeadStatus::FollowUp->value,
+                'follow_up_at' => now()->addDays(2)->setTime(10, 30)->format('Y-m-d H:i:s'),
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors()
+            ->assertNotified('Lead saved')
+            // Saved result is refilled and visible immediately.
+            ->assertFormSet(['city' => 'Mohali', 'status' => LeadStatus::FollowUp->value]);
+
+        $lead->refresh();
+        $this->assertSame('Mohali', $lead->city);
+        $this->assertSame(LeadStatus::FollowUp, $lead->firmState(SubFirm::Smj)->status);
+        $this->assertNotNull($lead->firmState(SubFirm::Smj)->follow_up_at);
+        $this->assertSame(LeadStatus::New, $lead->firmState(SubFirm::CilIndia)->status);
+        $this->assertNull($lead->firmState(SubFirm::CilIndia)->follow_up_at);
+    }
+
     public function test_follow_up_reminder_email_names_the_sub_firm_and_is_sent_once(): void
     {
         Mail::fake();

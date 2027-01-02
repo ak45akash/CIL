@@ -27,8 +27,21 @@ class LeadCommentsRelationManager extends RelationManager
 
     public function mount(): void
     {
-        // Start on the sub-firm that was picked in the leads list.
-        $this->firm = SubFirm::tryFrom((string) request('firm'))?->value ?? SubFirm::CilIndia->value;
+        // Start on the sub-firm that was picked in the leads list. This
+        // component loads lazily in a separate Livewire request, so the
+        // ?firm= query string is not on the request itself: check the
+        // referring page URL, then the firm remembered by the edit page.
+        $refererFirm = null;
+        $referer = (string) request()->headers->get('referer');
+        if ($referer !== '') {
+            parse_str((string) parse_url($referer, PHP_URL_QUERY), $query);
+            $refererFirm = $query['firm'] ?? null;
+        }
+
+        $this->firm = SubFirm::tryFrom((string) request('firm'))?->value
+            ?? SubFirm::tryFrom((string) $refererFirm)?->value
+            ?? SubFirm::tryFrom((string) session('lead_firm'))?->value
+            ?? SubFirm::CilIndia->value;
     }
 
     protected static ?string $title = 'Comments';
@@ -50,7 +63,7 @@ class LeadCommentsRelationManager extends RelationManager
         return $table
             ->heading(fn () => 'Comments — '.(SubFirm::tryFrom($this->firm)?->label() ?? 'CIL India'))
             ->defaultSort('created_at', 'desc')
-            ->modifyQueryUsing(fn (Builder $query) => $query->where('firm', $this->firm))
+            ->modifyQueryUsing(fn (Builder $query) => $query->where('firm', $this->firm)->with('author'))
             ->columns([
                 TextColumn::make('body')
                     ->label('Comment')
@@ -62,6 +75,7 @@ class LeadCommentsRelationManager extends RelationManager
                 CreateAction::make()
                     ->label(fn () => 'Add comment — '.(SubFirm::tryFrom($this->firm)?->label() ?? 'CIL India'))
                     ->modalHeading(fn () => 'Add comment — '.(SubFirm::tryFrom($this->firm)?->label() ?? 'CIL India'))
+                    ->modalSubmitActionLabel('Save comment')
                     ->mutateDataUsing(fn (array $data) => [...$data, 'user_id' => auth()->id(), 'firm' => $this->firm]),
             ])
             ->recordActions([
