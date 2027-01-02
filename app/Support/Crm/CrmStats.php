@@ -5,6 +5,8 @@ namespace App\Support\Crm;
 use App\Enums\LeadStatus;
 use App\Enums\SubFirm;
 use App\Models\Crm\Lead;
+use App\Models\Crm\CrmCallMeeting;
+use App\Models\Crm\CrmTask;
 use App\Models\Crm\LeadFirmState;
 use Illuminate\Support\Collection;
 
@@ -80,6 +82,21 @@ class CrmStats
         }
 
         return $counts;
+    }
+
+    /** Scheduled calls/meetings from today, soonest first. */
+    public function upcomingCallsMeetings(int $limit = 10): Collection
+    {
+        return CrmCallMeeting::upcoming()->with(['lead', 'assignee'])
+            ->orderBy('scheduled_at')->limit($limit)->get();
+    }
+
+    /** Pending tasks due today or overdue, earliest first. */
+    public function dueTasks(int $limit = 10): Collection
+    {
+        return CrmTask::pending()->whereNotNull('due_at')
+            ->where('due_at', '<=', now()->endOfDay())
+            ->with(['lead', 'assignee'])->orderBy('due_at')->limit($limit)->get();
     }
 
     /** @return Collection<int, object{city: string, total: int}> */

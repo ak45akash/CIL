@@ -73,6 +73,47 @@
         @endif
     </x-filament::section>
 
+    {{-- Upcoming calls & meetings and due tasks --}}
+    <div class="grid gap-6 lg:grid-cols-2">
+        <x-filament::section heading="Upcoming calls & meetings">
+            @if ($stats->upcomingCallsMeetings()->isEmpty())
+                <p class="text-sm text-gray-600 dark:text-gray-400">Nothing scheduled. Add a call or meeting from Calls &amp; Meetings.</p>
+            @else
+                <ul class="divide-y divide-gray-100 dark:divide-white/10">
+                    @foreach ($stats->upcomingCallsMeetings() as $item)
+                        <li class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                            <span>
+                                <a href="{{ $this->leadEditUrl($item->lead_id, $item->firm->value) }}" class="font-bold text-gray-950 underline decoration-amber-500 decoration-2 underline-offset-2 dark:text-white">{{ $item->lead?->firm_name }}</a>
+                                <span class="block text-gray-600 dark:text-gray-400">{{ ucfirst($item->type) }} · {{ $item->scheduled_at->format('d M, h:i A') }}@if ($item->assignee) · {{ $item->assignee->name }}@endif</span>
+                            </span>
+                            <x-filament::badge color="primary">{{ $item->firm->label() }}</x-filament::badge>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </x-filament::section>
+
+        <x-filament::section heading="Tasks due today / overdue">
+            @if ($stats->dueTasks()->isEmpty())
+                <p class="text-sm text-gray-600 dark:text-gray-400">No tasks due. Add one from Tasks.</p>
+            @else
+                <ul class="divide-y divide-gray-100 dark:divide-white/10">
+                    @foreach ($stats->dueTasks() as $task)
+                        <li class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                            <span>
+                                <span class="font-bold text-gray-950 dark:text-white">{{ $task->title }}</span>
+                                <span class="block text-gray-600 dark:text-gray-400">{{ $task->due_at->format('d M, h:i A') }}@if ($task->lead) · {{ $task->lead->firm_name }}@endif@if ($task->assignee) · {{ $task->assignee->name }}@endif</span>
+                            </span>
+                            @if ($task->firm)
+                                <x-filament::badge color="primary">{{ $task->firm->label() }}</x-filament::badge>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </x-filament::section>
+    </div>
+
     <div class="grid gap-6 lg:grid-cols-2">
         {{-- Top cities --}}
         <x-filament::section heading="Top cities">

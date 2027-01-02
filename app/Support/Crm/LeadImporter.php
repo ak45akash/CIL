@@ -86,6 +86,7 @@ class LeadImporter
                 'email' => filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : null,
                 'city' => $value('city') ?: null,
                 'state' => $value('state') ?: null,
+                'source' => 'excel_list',
                 'assigned_to' => $actor->id,
                 'created_by' => $actor->id,
             ]);

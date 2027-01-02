@@ -3,12 +3,15 @@
 namespace App\Filament\Resources\Leads;
 
 use App\Enums\LeadPriority;
+use App\Enums\LeadSource;
 use App\Enums\LeadStatus;
 use App\Enums\SubFirm;
 use App\Filament\Resources\Leads\Pages\CreateLead;
 use App\Filament\Resources\Leads\Pages\EditLead;
 use App\Filament\Resources\Leads\Pages\ListLeads;
 use App\Filament\Resources\Leads\RelationManagers\LeadCommentsRelationManager;
+use App\Filament\Resources\CrmCallsMeetings\CrmCallMeetingResource;
+use App\Filament\Resources\CrmTasks\CrmTaskResource;
 use App\Filament\Resources\Leads\RelationManagers\LeadTimelineRelationManager;
 use App\Models\Crm\Lead;
 use App\Models\Crm\LeadFirmState;
@@ -93,6 +96,11 @@ class LeadResource extends Resource
                     ->label('Priority')
                     ->options(LeadPriority::options())
                     ->default(LeadPriority::Medium->value)
+                    ->required(),
+                Select::make('source')
+                    ->label('Lead source')
+                    ->options(LeadSource::options())
+                    ->default(LeadSource::ExcelList->value)
                     ->required(),
                 Select::make('assigned_to')
                     ->label('Assigned to')
@@ -221,6 +229,11 @@ class LeadResource extends Resource
                     ->wrap()
                     ->placeholder('—')
                     ->toggleable(),
+                TextColumn::make('source')
+                    ->label('Source')
+                    ->badge()
+                    ->formatStateUsing(fn (?LeadSource $state) => ($state ?? LeadSource::ExcelList)->label())
+                    ->toggleable(),
                 TextColumn::make('priority')
                     ->badge()
                     ->formatStateUsing(fn (LeadPriority $state) => $state->label())
@@ -252,6 +265,9 @@ class LeadResource extends Resource
                     ->options(fn () => Lead::query()->whereNotNull('city')->where('city', '!=', '')
                         ->distinct()->orderBy('city')->pluck('city', 'city')->all())
                     ->searchable(),
+                SelectFilter::make('source')
+                    ->label('Lead source')
+                    ->options(LeadSource::options()),
                 SelectFilter::make('priority')
                     ->options(LeadPriority::options()),
                 SelectFilter::make('assigned_to')
@@ -267,6 +283,14 @@ class LeadResource extends Resource
                     ->color('success')
                     ->url(fn (Lead $record) => $record->whatsappUrl())
                     ->openUrlInNewTab(),
+                Action::make('create_task')->label('Task')->icon(Heroicon::OutlinedClipboardDocumentList)->color('gray')
+                    ->url(fn (Lead $record, $livewire) => CrmTaskResource::getUrl('create', [
+                        'lead' => $record->id, 'firm' => static::selectedFirm($livewire)->value,
+                    ])),
+                Action::make('schedule_call')->label('Call / Meeting')->icon(Heroicon::OutlinedChatBubbleLeftRight)->color('gray')
+                    ->url(fn (Lead $record, $livewire) => CrmCallMeetingResource::getUrl('create', [
+                        'lead' => $record->id, 'firm' => static::selectedFirm($livewire)->value,
+                    ])),
                 EditAction::make()->label('Open')
                     ->url(fn (Lead $record, $livewire) => static::getUrl('edit', [
                         'record' => $record,

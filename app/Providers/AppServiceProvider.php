@@ -8,8 +8,12 @@ use App\Models\Blog\BlogPost;
 use App\Models\Blog\BlogTag;
 use App\Models\Certificates\Certificate;
 use App\Models\Certificates\CertificateField;
+use App\Models\Crm\CrmCallMeeting;
+use App\Models\Crm\CrmTask;
 use App\Models\Crm\Lead;
 use App\Models\Crm\LeadComment;
+use App\Models\Crm\LeadFirmState;
+use App\Models\Crm\MessageTemplate;
 use App\Models\Media\MediaFile;
 use App\Models\Videography\VideographyField;
 use App\Models\Videography\VideographyItem;
@@ -21,8 +25,12 @@ use App\Policies\BlogTaxonomyPolicy;
 use App\Policies\CertificateFieldPolicy;
 use App\Policies\CertificatePolicy;
 use App\Policies\EnquiryPolicy;
+use App\Policies\CrmCallMeetingPolicy;
+use App\Policies\CrmTaskPolicy;
 use App\Policies\LeadCommentPolicy;
+use App\Policies\LeadFirmStatePolicy;
 use App\Policies\LeadPolicy;
+use App\Policies\MessageTemplatePolicy;
 use App\Policies\MediaFilePolicy;
 use App\Policies\SitePagePolicy;
 use App\Policies\VideographyFieldPolicy;
@@ -67,6 +75,10 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(VideographyField::class, VideographyFieldPolicy::class);
         Gate::policy(Lead::class, LeadPolicy::class);
         Gate::policy(LeadComment::class, LeadCommentPolicy::class);
+        Gate::policy(CrmTask::class, CrmTaskPolicy::class);
+        Gate::policy(CrmCallMeeting::class, CrmCallMeetingPolicy::class);
+        Gate::policy(MessageTemplate::class, MessageTemplatePolicy::class);
+        Gate::policy(LeadFirmState::class, LeadFirmStatePolicy::class);
 
         // Contact form: a few messages per visitor, plus a global ceiling against floods.
         // Public search/result pages: generous for people, slows down code guessing.

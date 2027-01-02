@@ -3,6 +3,7 @@
 namespace App\Models\Crm;
 
 use App\Enums\LeadPriority;
+use App\Enums\LeadSource;
 use App\Enums\LeadStatus;
 use App\Enums\SubFirm;
 use App\Models\User;
@@ -21,7 +22,7 @@ class Lead extends Model
 
     protected function casts(): array
     {
-        return ['priority' => LeadPriority::class];
+        return ['priority' => LeadPriority::class, 'source' => LeadSource::class];
     }
 
     protected static function booted(): void
@@ -127,6 +128,16 @@ class Lead extends Model
         return ($firm === null ? $this->comments() : $this->commentsFor($firm))->first();
     }
 
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(CrmTask::class)->orderBy('due_at');
+    }
+
+    public function callsMeetings(): HasMany
+    {
+        return $this->hasMany(CrmCallMeeting::class)->orderBy('scheduled_at');
+    }
+
     public function assignee(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_to')->withTrashed();
@@ -140,7 +151,7 @@ class Lead extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['firm_name', 'phone', 'email', 'city', 'state', 'assigned_to', 'priority'])
+            ->logOnly(['firm_name', 'phone', 'email', 'city', 'state', 'assigned_to', 'priority', 'source'])
             ->logOnlyDirty()
             ->dontLogEmptyChanges();
     }
