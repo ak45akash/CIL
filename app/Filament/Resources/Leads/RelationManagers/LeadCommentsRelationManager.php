@@ -12,11 +12,10 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Livewire\Attributes\On;
 
 /**
- * Comments for the sub-firm picked in the lead form above. Switching the
- * sub-firm dropdown switches these comments live, without a page reload.
+ * Comments for the firm picked in the Select firm dropdown above the leads
+ * list. The firm is fixed inside a lead; it is never changed here.
  */
 class LeadCommentsRelationManager extends RelationManager
 {
@@ -30,13 +29,6 @@ class LeadCommentsRelationManager extends RelationManager
     {
         // Start on the sub-firm that was picked in the leads list.
         $this->firm = SubFirm::tryFrom((string) request('firm'))?->value ?? SubFirm::CilIndia->value;
-    }
-
-    #[On('lead-firm-changed')]
-    public function firmChanged(string $firm): void
-    {
-        $this->firm = SubFirm::tryFrom($firm)?->value ?? SubFirm::CilIndia->value;
-        $this->resetTable();
     }
 
     protected static ?string $title = 'Comments';

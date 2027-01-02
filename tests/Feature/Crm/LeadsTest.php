@@ -139,7 +139,7 @@ class LeadsTest extends TestCase
         $page = Livewire::test(ListLeads::class)
             // One dropdown at the top, one status column — no separate
             // SMJ / CIL India columns any more.
-            ->assertSee('Showing leads for')
+            ->assertSee('Select firm')
             ->assertTableColumnExists('status')
             ->assertTableColumnExists('follow_up')
             ->assertTableColumnExists('latest_comment')
@@ -172,7 +172,7 @@ class LeadsTest extends TestCase
             ->assertFormSet(['sub_firm' => 'smj', 'status' => LeadStatus::Interested->value]);
     }
 
-    public function test_sub_firm_dropdown_switches_status_and_comments_live(): void
+    public function test_firm_is_disabled_inside_a_lead_and_only_that_firm_changes(): void
     {
         $actor = $this->staff(StaffRole::SuperAdmin);
         $lead = Lead::create(['firm_name' => 'Two Firm Jewellers', 'phone' => '9814000021', 'assigned_to' => $actor->id]);
@@ -182,40 +182,43 @@ class LeadsTest extends TestCase
 
         $this->actingAs($actor);
 
-        // Screen opens on CIL India: Not contacted.
-        $page = Livewire::test(EditLead::class, ['record' => $lead->id])
-            ->assertFormSet(['sub_firm' => 'cil_india', 'status' => LeadStatus::New->value]);
+        // Opened from the list with SMJ selected: firm shows SMJ, disabled,
+        // and the status is SMJ's. There is no way to change the firm inside.
+        $page = Livewire::withQueryParams(['firm' => 'smj'])
+            ->test(EditLead::class, ['record' => $lead->id])
+            ->assertFormSet(['sub_firm' => 'smj', 'status' => LeadStatus::Interested->value])
+            ->assertFormFieldIsDisabled('sub_firm')
+            ->assertSee('Firm (selected in the leads list)');
 
-        // Switch to SMJ live: Interested. Back to CIL India: Not contacted again.
-        $page->fillForm(['sub_firm' => 'smj'])
-            ->assertFormSet(['status' => LeadStatus::Interested->value])
-            ->fillForm(['sub_firm' => 'cil_india'])
-            ->assertFormSet(['status' => LeadStatus::New->value])
-            ->fillForm(['sub_firm' => 'smj'])
-            ->assertFormSet(['status' => LeadStatus::Interested->value]);
-
-        // Unsaved change on SMJ survives switching away and back, then saves
-        // to SMJ only; CIL India stays untouched.
-        $page->fillForm(['status' => LeadStatus::Converted->value, 'sub_firm' => 'cil_india'])
-            ->assertFormSet(['status' => LeadStatus::New->value])
-            ->fillForm(['sub_firm' => 'smj'])
-            ->assertFormSet(['status' => LeadStatus::Converted->value])
+        // Changing the status inside saves to SMJ only; CIL India untouched.
+        $page->fillForm(['status' => LeadStatus::Converted->value])
             ->call('save')
             ->assertHasNoFormErrors();
 
         $this->assertSame(LeadStatus::Converted, $lead->firmState(SubFirm::Smj)->status);
         $this->assertSame(LeadStatus::New, $lead->firmState(SubFirm::CilIndia)->status);
 
-        // Comments stay separate per sub-firm and switch with the dropdown event.
-        $comments = Livewire::test(LeadCommentsRelationManager::class, [
-            'ownerRecord' => $lead,
-            'pageClass' => EditLead::class,
-        ]);
-        $comments->assertSee('CIL India: not called yet.')
-            ->assertDontSee('SMJ: owner is interested.')
-            ->dispatch('lead-firm-changed', firm: 'smj')
+        // Opened with CIL India selected, the same lead shows Not contacted.
+        Livewire::withQueryParams(['firm' => 'cil_india'])
+            ->test(EditLead::class, ['record' => $lead->id])
+            ->assertFormSet(['sub_firm' => 'cil_india', 'status' => LeadStatus::New->value])
+            ->assertFormFieldIsDisabled('sub_firm');
+
+        // Comments follow the firm picked in the list, and only that firm.
+        Livewire::withQueryParams(['firm' => 'smj'])
+            ->test(LeadCommentsRelationManager::class, [
+                'ownerRecord' => $lead,
+                'pageClass' => EditLead::class,
+            ])
             ->assertSee('SMJ: owner is interested.')
             ->assertDontSee('CIL India: not called yet.');
+        Livewire::withQueryParams(['firm' => 'cil_india'])
+            ->test(LeadCommentsRelationManager::class, [
+                'ownerRecord' => $lead,
+                'pageClass' => EditLead::class,
+            ])
+            ->assertSee('CIL India: not called yet.')
+            ->assertDontSee('SMJ: owner is interested.');
     }
 
     public function test_comment_can_be_added_for_the_selected_sub_firm(): void
@@ -224,11 +227,11 @@ class LeadsTest extends TestCase
         $lead = Lead::create(['firm_name' => 'Comment Firm', 'phone' => '9814000022', 'assigned_to' => $actor->id]);
 
         $this->actingAs($actor);
-        Livewire::test(LeadCommentsRelationManager::class, [
-            'ownerRecord' => $lead,
-            'pageClass' => EditLead::class,
-        ])
-            ->dispatch('lead-firm-changed', firm: 'smj')
+        Livewire::withQueryParams(['firm' => 'smj'])
+            ->test(LeadCommentsRelationManager::class, [
+                'ownerRecord' => $lead,
+                'pageClass' => EditLead::class,
+            ])
             ->callTableAction('create', data: ['body' => 'SMJ: call after 2 days.'])
             ->assertHasNoTableActionErrors();
 

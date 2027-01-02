@@ -28,12 +28,6 @@ class EditLead extends EditRecord
         $selectedFirm = SubFirm::tryFrom((string) request('firm')) ?? SubFirm::CilIndia;
         $data['sub_firm'] = $selectedFirm->value;
 
-        foreach (SubFirm::cases() as $firm) {
-            $state = $lead->firmState($firm);
-            $data["stash_{$firm->value}_status"] = $state->status->value;
-            $data["stash_{$firm->value}_follow_up_at"] = $state->follow_up_at?->format('Y-m-d H:i:s');
-        }
-
         $selected = $lead->firmState($selectedFirm);
         $data['status'] = $selected->status->value;
         $data['follow_up_at'] = $selected->follow_up_at?->format('Y-m-d H:i:s');

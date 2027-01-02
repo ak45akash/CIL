@@ -16,7 +16,6 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\RestoreAction;
 use Filament\Forms\Components\DateTimePicker;
-use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
@@ -89,32 +88,19 @@ class LeadResource extends Resource
                     ->visible(fn () => auth()->user()?->can('staff.view') ?? false),
             ]),
             Section::make('Sub-firm contact')
-                ->description('CIL India and SMJ contact the same lead separately. Pick a sub-firm — its own status, follow-up and comments are shown below. Changing one never changes the other.')
+                ->description('CIL India and SMJ contact the same lead separately, with their own status, follow-up and comments. The firm is picked once, in the Select firm dropdown above the leads list — it cannot be changed inside a lead. To see the other firm, go back to the list and pick it there.')
                 ->columns(2)
                 ->components([
+                    // Disabled on purpose: the firm comes from the main
+                    // dropdown above the leads list, never from inside a lead.
                     Select::make('sub_firm')
-                        ->label('Sub-firm')
+                        ->label('Firm (selected in the leads list)')
                         ->options(SubFirm::options())
                         ->default(SubFirm::CilIndia->value)
                         ->required()
+                        ->disabled()
                         ->dehydrated(false)
-                        ->live()
-                        ->afterStateUpdated(function (Get $get, Set $set, ?string $state, ?string $old, $livewire) {
-                            $state ??= SubFirm::CilIndia->value;
-                            $old ??= SubFirm::CilIndia->value;
-
-                            if ($old !== $state) {
-                                // Keep unsaved edits of the firm we are leaving,
-                                // then show the firm we picked, live.
-                                $set("stash_{$old}_status", $get('status'));
-                                $set("stash_{$old}_follow_up_at", $get('follow_up_at'));
-                                $set('status', $get("stash_{$state}_status") ?? LeadStatus::New->value);
-                                $set('follow_up_at', $get("stash_{$state}_follow_up_at"));
-                                $set('follow_up_preset', null);
-                            }
-
-                            $livewire->dispatch('lead-firm-changed', firm: $state);
-                        }),
+                        ->helperText('This shows whose information you are viewing. It cannot be changed here.'),
                     Select::make('status')
                         ->label(fn (Get $get) => 'Status — '.(SubFirm::tryFrom((string) $get('sub_firm'))?->label() ?? 'CIL India'))
                         ->options(LeadStatus::options())
@@ -146,41 +132,26 @@ class LeadResource extends Resource
                         ->dehydrated(false)
                         ->visible(fn (Get $get) => $get('status') === LeadStatus::FollowUp->value)
                         ->required(fn (Get $get) => $get('status') === LeadStatus::FollowUp->value)
-                        ->helperText('A reminder email is sent to the assigned person at this time, naming this sub-firm.'),
-                    // The other sub-firm's unsaved values, kept while switching.
-                    Hidden::make('stash_cil_india_status')->dehydrated(false),
-                    Hidden::make('stash_cil_india_follow_up_at')->dehydrated(false),
-                    Hidden::make('stash_smj_status')->dehydrated(false),
-                    Hidden::make('stash_smj_follow_up_at')->dehydrated(false),
+                        ->helperText('A reminder email is sent to the assigned person at this time, naming this firm.'),
                 ]),
         ]);
     }
 
     /**
-     * Writes both sub-firms' status/follow-up from the form state.
-     * The selected sub-firm's values are on screen; the other's are stashed.
+     * Writes the selected firm's status/follow-up from the form state.
+     * Only that firm is touched; the other firm's record never changes here.
      */
     public static function saveFirmStates(Lead $lead, array $formState): void
     {
-        $selected = $formState['sub_firm'] ?? SubFirm::CilIndia->value;
+        $firm = SubFirm::tryFrom((string) ($formState['sub_firm'] ?? '')) ?? SubFirm::CilIndia;
+        $status = $formState['status'] ?? LeadStatus::New->value;
 
-        foreach (SubFirm::cases() as $firm) {
-            $status = $firm->value === $selected
-                ? ($formState['status'] ?? LeadStatus::New->value)
-                : ($formState["stash_{$firm->value}_status"] ?? null);
-            $followUpAt = $firm->value === $selected
+        $lead->firmState($firm)->update([
+            'status' => $status,
+            'follow_up_at' => $status === LeadStatus::FollowUp->value
                 ? ($formState['follow_up_at'] ?? null)
-                : ($formState["stash_{$firm->value}_follow_up_at"] ?? null);
-
-            if ($status === null) {
-                continue;
-            }
-
-            $lead->firmState($firm)->update([
-                'status' => $status,
-                'follow_up_at' => $status === LeadStatus::FollowUp->value ? $followUpAt : null,
-            ]);
-        }
+                : null,
+        ]);
     }
 
     /** The sub-firm picked in the big dropdown above the leads list. */
