@@ -48,10 +48,14 @@ class PermissionsCatalogueTest extends TestCase
             );
         }
 
-        // Admin holds every permission except System Health.
+        // Admin holds every permission except System Health and the Leads
+        // section (Super Admin only for now); the Excel download permission
+        // is ready with Admin for when the section opens up.
         $this->assertSame(
-            array_values(array_diff(Permissions::all(), ['system.health'])),
+            array_values(array_diff(Permissions::all(), ['system.health', ...Permissions::for(['leads'], ['view', 'create', 'update', 'import', 'delete'])])),
             StaffRole::Admin->defaultPermissions(),
         );
+        $this->assertContains('leads.export', StaffRole::Admin->defaultPermissions());
+        $this->assertSame([], StaffRole::HelpDesk->defaultPermissions());
     }
 }

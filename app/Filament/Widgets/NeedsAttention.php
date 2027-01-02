@@ -73,6 +73,10 @@ class NeedsAttention extends Widget
             $items[] = ['label' => "{$new} new enquiry(ies)", 'detail' => null, 'url' => EnquiryResource::getUrl(), 'tone' => 'warning'];
         }
 
+        if ($user->can('leads.view') && ($due = \App\Models\Crm\LeadFirmState::where('status', \App\Enums\LeadStatus::FollowUp->value)->where('follow_up_at', '<=', now())->count())) {
+            $items[] = ['label' => "{$due} lead follow-up(s) due", 'detail' => null, 'url' => \App\Filament\Resources\Leads\LeadResource::getUrl('index', ['tableFilters' => ['status' => ['value' => 'follow_up']]]), 'tone' => 'warning'];
+        }
+
         if ($user->can('system.health')) {
             $summary = HealthChecks::summary(app(HealthChecks::class)->run());
             if ($summary['problem'] || $summary['warning']) {

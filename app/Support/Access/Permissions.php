@@ -68,6 +68,17 @@ final class Permissions
                 'delete' => 'Replace / delete files',
             ],
         ],
+        'leads' => [
+            'label' => 'Leads (CRM)',
+            'abilities' => [
+                'view' => 'View leads',
+                'create' => 'Add leads',
+                'update' => 'Edit leads, status, follow-ups and comments',
+                'import' => 'Import leads from Excel / CSV',
+                'export' => 'Download leads as Excel',
+                'delete' => 'Delete leads',
+            ],
+        ],
         'enquiries' => [
             'label' => 'Contact enquiries',
             'abilities' => [
@@ -141,12 +152,12 @@ final class Permissions
         ));
     }
 
-    /** Read-only permissions across every module. */
+    /** Read-only permissions across every module (leads stay private to CRM roles). */
     public static function readOnly(): array
     {
         return array_values(array_filter(
             self::all(),
-            fn (string $permission): bool => str_ends_with($permission, '.view')
+            fn (string $permission): bool => (str_ends_with($permission, '.view') && $permission !== 'leads.view')
                 || in_array($permission, ['system.health', 'system.seo'], true),
         ));
     }

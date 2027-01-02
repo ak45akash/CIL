@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Filament\Resources\Leads\RelationManagers;
+
+use App\Enums\SubFirm;
+use Filament\Actions\CreateAction;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\Textarea;
+use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Livewire\Attributes\On;
+
+/**
+ * Comments for the sub-firm picked in the lead form above. Switching the
+ * sub-firm dropdown switches these comments live, without a page reload.
+ */
+class LeadCommentsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'comments';
+
+    protected static ?string $recordTitleAttribute = 'body';
+
+    public string $firm = 'cil_india';
+
+    #[On('lead-firm-changed')]
+    public function firmChanged(string $firm): void
+    {
+        $this->firm = SubFirm::tryFrom($firm)?->value ?? SubFirm::CilIndia->value;
+        $this->resetTable();
+    }
+
+    protected static ?string $title = 'Comments';
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            Textarea::make('body')
+                ->label('Comment')
+                ->placeholder('What was said on the call?')
+                ->required()
+                ->rows(4)
+                ->maxLength(5000),
+        ]);
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->heading(fn () => 'Comments — '.(SubFirm::tryFrom($this->firm)?->label() ?? 'CIL India'))
+            ->defaultSort('created_at', 'desc')
+            ->modifyQueryUsing(fn (Builder $query) => $query->where('firm', $this->firm))
+            ->columns([
+                TextColumn::make('body')
+                    ->label('Comment')
+                    ->wrap()
+                    ->description(fn ($record) => ($record->author?->name ?? 'Removed staff')
+                        .' · '.$record->created_at->format('d M Y, h:i A')),
+            ])
+            ->headerActions([
+                CreateAction::make()
+                    ->label(fn () => 'Add comment — '.(SubFirm::tryFrom($this->firm)?->label() ?? 'CIL India'))
+                    ->modalHeading(fn () => 'Add comment — '.(SubFirm::tryFrom($this->firm)?->label() ?? 'CIL India'))
+                    ->mutateDataUsing(fn (array $data) => [...$data, 'user_id' => auth()->id(), 'firm' => $this->firm]),
+            ])
+            ->recordActions([
+                EditAction::make(),
+                DeleteAction::make(),
+            ]);
+    }
+}

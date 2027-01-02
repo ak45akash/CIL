@@ -128,7 +128,8 @@ class AdminAccessTest extends TestCase
         $editor = $this->staff(StaffRole::BlogEditor);
 
         foreach (Permissions::all() as $permission) {
-            $this->assertSame($permission !== 'system.health', $admin->can($permission), "Admin permission: {$permission}");
+            $expected = $permission !== 'system.health' && ! (str_starts_with($permission, 'leads.') && $permission !== 'leads.export');
+            $this->assertSame($expected, $admin->can($permission), "Admin permission: {$permission}");
         }
 
         $this->actingAs($admin)->get('/admin/health')->assertForbidden();

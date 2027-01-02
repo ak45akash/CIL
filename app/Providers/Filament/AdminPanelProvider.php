@@ -76,6 +76,7 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->navigationGroups([
                 'Records',
+                'CRM',
                 'Content',
                 'Media',
                 'Staff & access',

@@ -24,3 +24,7 @@ Schedule::command('queue:prune-failed --hours=720')->daily();
 // App timezone is Asia/Kolkata, so these are 08:00 and 20:00 IST. Emails go
 // out only when a security advisory affects an installed version.
 Schedule::command('cil:check-package-updates')->twiceDaily(8, 20)->name('package-update-check');
+
+// Lead follow-up reminders: email the assigned Help Desk person when the
+// follow-up time arrives. Each follow-up is emailed once.
+Schedule::command('cil:send-lead-follow-up-reminders')->everyMinute()->name('lead-follow-up-reminders');

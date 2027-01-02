@@ -1,0 +1,305 @@
+<?php
+
+namespace App\Filament\Resources\Leads;
+
+use App\Enums\LeadStatus;
+use App\Enums\SubFirm;
+use App\Filament\Resources\Leads\Pages\CreateLead;
+use App\Filament\Resources\Leads\Pages\EditLead;
+use App\Filament\Resources\Leads\Pages\ListLeads;
+use App\Filament\Resources\Leads\RelationManagers\LeadCommentsRelationManager;
+use App\Models\Crm\Lead;
+use App\Models\Crm\LeadFirmState;
+use App\Models\User;
+use BackedEnum;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\RestoreAction;
+use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TrashedFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Validation\Rules\Unique;
+use UnitEnum;
+
+class LeadResource extends Resource
+{
+    protected static ?string $model = Lead::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedPhoneArrowUpRight;
+
+    protected static string|UnitEnum|null $navigationGroup = 'CRM';
+
+    protected static ?string $navigationLabel = 'Leads';
+
+    protected static ?int $navigationSort = 1;
+
+    protected static ?string $recordTitleAttribute = 'firm_name';
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            Section::make('Lead details')->columns(2)->components([
+                TextInput::make('firm_name')
+                    ->label('Firm name')
+                    ->required()
+                    ->maxLength(255),
+                TextInput::make('phone')
+                    ->label('Phone number')
+                    ->tel()
+                    ->required()
+                    ->maxLength(32)
+                    ->unique(
+                        table: 'leads',
+                        column: 'phone_normalized',
+                        ignoreRecord: true,
+                        modifyRuleUsing: fn (Unique $rule, Get $get) => $rule->where(
+                            'phone_normalized',
+                            Lead::normalizePhone((string) $get('phone')),
+                        ),
+                    )
+                    ->validationMessages(['unique' => 'A lead with this phone number already exists.']),
+                TextInput::make('email')
+                    ->label('Email (optional)')
+                    ->email()
+                    ->maxLength(255),
+                TextInput::make('city')
+                    ->maxLength(120),
+                TextInput::make('state')
+                    ->maxLength(120),
+                Select::make('assigned_to')
+                    ->label('Assigned to')
+                    ->options(fn () => User::where('is_active', true)
+                        ->whereHas('roles', fn (Builder $query) => $query->whereIn('name', ['help_desk', 'admin', 'super_admin']))
+                        ->orderBy('name')
+                        ->pluck('name', 'id'))
+                    ->searchable()
+                    ->visible(fn () => auth()->user()?->can('staff.view') ?? false),
+            ]),
+            Section::make('Sub-firm contact')
+                ->description('CIL India and SMJ contact the same lead separately. Pick a sub-firm — its own status, follow-up and comments are shown below. Changing one never changes the other.')
+                ->columns(2)
+                ->components([
+                    Select::make('sub_firm')
+                        ->label('Sub-firm')
+                        ->options(SubFirm::options())
+                        ->default(SubFirm::CilIndia->value)
+                        ->required()
+                        ->dehydrated(false)
+                        ->live()
+                        ->afterStateUpdated(function (Get $get, Set $set, ?string $state, ?string $old, $livewire) {
+                            $state ??= SubFirm::CilIndia->value;
+                            $old ??= SubFirm::CilIndia->value;
+
+                            if ($old !== $state) {
+                                // Keep unsaved edits of the firm we are leaving,
+                                // then show the firm we picked, live.
+                                $set("stash_{$old}_status", $get('status'));
+                                $set("stash_{$old}_follow_up_at", $get('follow_up_at'));
+                                $set('status', $get("stash_{$state}_status") ?? LeadStatus::New->value);
+                                $set('follow_up_at', $get("stash_{$state}_follow_up_at"));
+                                $set('follow_up_preset', null);
+                            }
+
+                            $livewire->dispatch('lead-firm-changed', firm: $state);
+                        }),
+                    Select::make('status')
+                        ->label(fn (Get $get) => 'Status — '.(SubFirm::tryFrom((string) $get('sub_firm'))?->label() ?? 'CIL India'))
+                        ->options(LeadStatus::options())
+                        ->default(LeadStatus::New->value)
+                        ->required()
+                        ->dehydrated(false)
+                        ->live(),
+                    Select::make('follow_up_preset')
+                        ->label('Follow up after')
+                        ->options([
+                            '1' => '1 day',
+                            '2' => '2 days',
+                            '3' => '3 days',
+                            '7' => '1 week',
+                        ])
+                        ->placeholder('Choose, or set the date and time below')
+                        ->dehydrated(false)
+                        ->visible(fn (Get $get) => $get('status') === LeadStatus::FollowUp->value)
+                        ->live()
+                        ->afterStateUpdated(function (Set $set, ?string $state) {
+                            if ($state) {
+                                $set('follow_up_at', now()->addDays((int) $state)->setTime(10, 0)->format('Y-m-d H:i:s'));
+                            }
+                        }),
+                    DateTimePicker::make('follow_up_at')
+                        ->label(fn (Get $get) => 'Follow-up date and time — '.(SubFirm::tryFrom((string) $get('sub_firm'))?->label() ?? 'CIL India'))
+                        ->seconds(false)
+                        ->timezone(config('app.timezone'))
+                        ->dehydrated(false)
+                        ->visible(fn (Get $get) => $get('status') === LeadStatus::FollowUp->value)
+                        ->required(fn (Get $get) => $get('status') === LeadStatus::FollowUp->value)
+                        ->helperText('A reminder email is sent to the assigned person at this time, naming this sub-firm.'),
+                    // The other sub-firm's unsaved values, kept while switching.
+                    Hidden::make('stash_cil_india_status')->dehydrated(false),
+                    Hidden::make('stash_cil_india_follow_up_at')->dehydrated(false),
+                    Hidden::make('stash_smj_status')->dehydrated(false),
+                    Hidden::make('stash_smj_follow_up_at')->dehydrated(false),
+                ]),
+        ]);
+    }
+
+    /**
+     * Writes both sub-firms' status/follow-up from the form state.
+     * The selected sub-firm's values are on screen; the other's are stashed.
+     */
+    public static function saveFirmStates(Lead $lead, array $formState): void
+    {
+        $selected = $formState['sub_firm'] ?? SubFirm::CilIndia->value;
+
+        foreach (SubFirm::cases() as $firm) {
+            $status = $firm->value === $selected
+                ? ($formState['status'] ?? LeadStatus::New->value)
+                : ($formState["stash_{$firm->value}_status"] ?? null);
+            $followUpAt = $firm->value === $selected
+                ? ($formState['follow_up_at'] ?? null)
+                : ($formState["stash_{$firm->value}_follow_up_at"] ?? null);
+
+            if ($status === null) {
+                continue;
+            }
+
+            $lead->firmState($firm)->update([
+                'status' => $status,
+                'follow_up_at' => $status === LeadStatus::FollowUp->value ? $followUpAt : null,
+            ]);
+        }
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->defaultSort('created_at', 'desc')
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('firmStates'))
+            ->columns([
+                TextColumn::make('firm_name')
+                    ->label('Firm')
+                    ->searchable(['firm_name', 'phone', 'email'])
+                    ->sortable()
+                    ->weight('bold')
+                    ->description(fn (Lead $record) => $record->email),
+                TextColumn::make('phone')->label('Phone')->searchable(),
+                TextColumn::make('city')->searchable()->sortable()->placeholder('—'),
+                TextColumn::make('state')->searchable()->sortable()->placeholder('—'),
+                TextColumn::make('cil_india_status')
+                    ->label('CIL India')
+                    ->badge()
+                    ->state(fn (Lead $record) => $record->firmStates->firstWhere('firm', SubFirm::CilIndia)?->status ?? LeadStatus::New)
+                    ->formatStateUsing(fn (LeadStatus $state) => $state->label())
+                    ->color(fn (LeadStatus $state) => $state->color()),
+                TextColumn::make('smj_status')
+                    ->label('SMJ')
+                    ->badge()
+                    ->state(fn (Lead $record) => $record->firmStates->firstWhere('firm', SubFirm::Smj)?->status ?? LeadStatus::New)
+                    ->formatStateUsing(fn (LeadStatus $state) => $state->label())
+                    ->color(fn (LeadStatus $state) => $state->color()),
+                TextColumn::make('next_follow_up')
+                    ->label('Next follow-up')
+                    ->state(fn (Lead $record) => $record->firmStates
+                        ->where('status', LeadStatus::FollowUp)
+                        ->whereNotNull('follow_up_at')
+                        ->sortBy('follow_up_at')
+                        ->first())
+                    ->formatStateUsing(fn (?LeadFirmState $state) => $state
+                        ? $state->firm->label().' · '.$state->follow_up_at->format('d M Y, h:i A')
+                        : '—')
+                    ->color(fn (?LeadFirmState $state) => $state?->follow_up_at?->isPast() ? 'danger' : null),
+                TextColumn::make('assignee.name')->label('Assigned to')->placeholder('—')->toggleable(),
+                TextColumn::make('created_at')->label('Added')->date('d M Y')->sortable()->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([
+                SelectFilter::make('sub_firm')
+                    ->label('Sub-firm')
+                    ->options(SubFirm::options())
+                    ->query(fn (Builder $query, array $data) => $query->when(
+                        $data['value'] ?? null,
+                        fn (Builder $query, string $firm) => $query->whereHas('firmStates', fn (Builder $query) => $query->where('firm', $firm)),
+                    )),
+                SelectFilter::make('status')
+                    ->label('Contact status')
+                    ->options(LeadStatus::options())
+                    ->query(function (Builder $query, array $data, $livewire) {
+                        $status = $data['value'] ?? null;
+                        if (! $status) {
+                            return $query;
+                        }
+
+                        $firm = $livewire->tableFilters['sub_firm']['value'] ?? null;
+
+                        return $query->whereHas('firmStates', fn (Builder $query) => $query
+                            ->where('status', $status)
+                            ->when($firm, fn (Builder $query) => $query->where('firm', $firm)));
+                    }),
+                SelectFilter::make('state')
+                    ->options(fn () => Lead::query()->whereNotNull('state')->where('state', '!=', '')
+                        ->distinct()->orderBy('state')->pluck('state', 'state')->all())
+                    ->searchable(),
+                SelectFilter::make('city')
+                    ->options(fn () => Lead::query()->whereNotNull('city')->where('city', '!=', '')
+                        ->distinct()->orderBy('city')->pluck('city', 'city')->all())
+                    ->searchable(),
+                SelectFilter::make('assigned_to')
+                    ->label('Assigned to')
+                    ->options(fn () => User::whereHas('roles', fn (Builder $query) => $query->whereIn('name', ['help_desk', 'admin', 'super_admin']))
+                        ->orderBy('name')->pluck('name', 'id')->all())
+                    ->visible(fn () => auth()->user()?->can('staff.view') ?? false),
+                TrashedFilter::make()->label('Deleted'),
+            ])
+            ->recordActions([
+                EditAction::make()->label('Open'),
+                DeleteAction::make(),
+                RestoreAction::make(),
+            ]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            LeadCommentsRelationManager::class,
+        ];
+    }
+
+    public static function getNavigationBadge(): ?string
+    {
+        if (! static::canViewAny()) {
+            return null;
+        }
+
+        $due = LeadFirmState::where('status', LeadStatus::FollowUp->value)
+            ->where('follow_up_at', '<=', now())
+            ->count();
+
+        return $due ? (string) $due : null;
+    }
+
+    public static function getRecordRouteBindingEloquentQuery(): Builder
+    {
+        return parent::getRecordRouteBindingEloquentQuery()->withoutGlobalScopes([SoftDeletingScope::class]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListLeads::route('/'),
+            'create' => CreateLead::route('/create'),
+            'edit' => EditLead::route('/{record}/edit'),
+        ];
+    }
+}

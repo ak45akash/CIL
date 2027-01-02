@@ -25,7 +25,7 @@ class ContentStats extends StatsOverviewWidget
     {
         $user = auth()->user();
 
-        return $user !== null && collect(['certificates.view', 'videography.view', 'blog.view', 'media.view', 'pages.view', 'enquiries.view', 'staff.view'])->contains(fn ($p) => $user->can($p));
+        return $user !== null && collect(['certificates.view', 'videography.view', 'blog.view', 'media.view', 'pages.view', 'enquiries.view', 'staff.view', 'leads.view'])->contains(fn ($p) => $user->can($p));
     }
 
     protected function getStats(): array
@@ -78,6 +78,15 @@ class ContentStats extends StatsOverviewWidget
                 ->description(Enquiry::where('created_at', '>=', now()->subDays(30))->count().' in the last 30 days')
                 ->color($new ? 'warning' : 'gray')
                 ->url(\App\Filament\Resources\Enquiries\EnquiryResource::getUrl());
+        }
+
+        if ($user->can('leads.view')) {
+            $due = \App\Models\Crm\LeadFirmState::where('status', \App\Enums\LeadStatus::FollowUp->value)
+                ->where('follow_up_at', '<=', now())->count();
+            $stats[] = Stat::make('Leads', \App\Models\Crm\Lead::count())
+                ->description($due ? "{$due} follow-up(s) due" : 'No follow-ups due')
+                ->color($due ? 'warning' : 'gray')
+                ->url(\App\Filament\Resources\Leads\LeadResource::getUrl());
         }
 
         if ($user->can('staff.view')) {
