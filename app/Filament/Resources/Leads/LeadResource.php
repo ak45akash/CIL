@@ -183,11 +183,23 @@ class LeadResource extends Resource
         }
     }
 
+    /** The sub-firm picked in the big dropdown above the leads list. */
+    public static function selectedFirm($livewire): SubFirm
+    {
+        if (is_object($livewire) && method_exists($livewire, 'selectedFirm')) {
+            return $livewire->selectedFirm();
+        }
+
+        return SubFirm::tryFrom((string) request('firm')) ?? SubFirm::CilIndia;
+    }
+
     public static function table(Table $table): Table
     {
         return $table
+            ->heading(fn ($livewire) => 'Leads — '.static::selectedFirm($livewire)->label())
+            ->description(fn ($livewire) => 'Status, follow-up and latest comment are for '.static::selectedFirm($livewire)->label().'. Switch the sub-firm above to see the other one.')
             ->defaultSort('created_at', 'desc')
-            ->modifyQueryUsing(fn (Builder $query) => $query->with('firmStates'))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['firmStates', 'comments.author']))
             ->columns([
                 TextColumn::make('firm_name')
                     ->label('Firm')
@@ -198,42 +210,37 @@ class LeadResource extends Resource
                 TextColumn::make('phone')->label('Phone')->searchable(),
                 TextColumn::make('city')->searchable()->sortable()->placeholder('—'),
                 TextColumn::make('state')->searchable()->sortable()->placeholder('—'),
-                TextColumn::make('cil_india_status')
-                    ->label('CIL India')
+                // One status column only — for the sub-firm picked above.
+                TextColumn::make('status')
+                    ->label(fn ($livewire) => 'Status — '.static::selectedFirm($livewire)->label())
                     ->badge()
-                    ->state(fn (Lead $record) => $record->firmStates->firstWhere('firm', SubFirm::CilIndia)?->status ?? LeadStatus::New)
+                    ->state(fn (Lead $record, $livewire) => $record->firmStates
+                        ->firstWhere('firm', static::selectedFirm($livewire))?->status ?? LeadStatus::New)
                     ->formatStateUsing(fn (LeadStatus $state) => $state->label())
                     ->color(fn (LeadStatus $state) => $state->color()),
-                TextColumn::make('smj_status')
-                    ->label('SMJ')
-                    ->badge()
-                    ->state(fn (Lead $record) => $record->firmStates->firstWhere('firm', SubFirm::Smj)?->status ?? LeadStatus::New)
-                    ->formatStateUsing(fn (LeadStatus $state) => $state->label())
-                    ->color(fn (LeadStatus $state) => $state->color()),
-                TextColumn::make('next_follow_up')
-                    ->label('Next follow-up')
-                    ->state(fn (Lead $record) => $record->firmStates
-                        ->where('status', LeadStatus::FollowUp)
-                        ->whereNotNull('follow_up_at')
-                        ->sortBy('follow_up_at')
-                        ->first())
-                    ->formatStateUsing(fn (?LeadFirmState $state) => $state
-                        ? $state->firm->label().' · '.$state->follow_up_at->format('d M Y, h:i A')
+                TextColumn::make('follow_up')
+                    ->label(fn ($livewire) => 'Follow-up — '.static::selectedFirm($livewire)->label())
+                    ->state(fn (Lead $record, $livewire) => $record->firmStates
+                        ->firstWhere('firm', static::selectedFirm($livewire)))
+                    ->formatStateUsing(fn (?LeadFirmState $state) => $state?->status === LeadStatus::FollowUp && $state->follow_up_at
+                        ? $state->follow_up_at->format('d M Y, h:i A')
                         : '—')
-                    ->color(fn (?LeadFirmState $state) => $state?->follow_up_at?->isPast() ? 'danger' : null),
+                    ->color(fn (?LeadFirmState $state) => $state?->status === LeadStatus::FollowUp && $state->follow_up_at?->isPast() ? 'danger' : null),
+                TextColumn::make('latest_comment')
+                    ->label(fn ($livewire) => 'Latest comment — '.static::selectedFirm($livewire)->label())
+                    ->state(fn (Lead $record, $livewire) => $record->comments
+                        ->firstWhere('firm', static::selectedFirm($livewire))?->body)
+                    ->limit(80)
+                    ->wrap()
+                    ->placeholder('—')
+                    ->toggleable(),
                 TextColumn::make('assignee.name')->label('Assigned to')->placeholder('—')->toggleable(),
                 TextColumn::make('created_at')->label('Added')->date('d M Y')->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                SelectFilter::make('sub_firm')
-                    ->label('Sub-firm')
-                    ->options(SubFirm::options())
-                    ->query(fn (Builder $query, array $data) => $query->when(
-                        $data['value'] ?? null,
-                        fn (Builder $query, string $firm) => $query->whereHas('firmStates', fn (Builder $query) => $query->where('firm', $firm)),
-                    )),
+                // Status always means the sub-firm picked in the dropdown above.
                 SelectFilter::make('status')
-                    ->label('Contact status')
+                    ->label(fn ($livewire) => 'Contact status — '.static::selectedFirm($livewire)->label())
                     ->options(LeadStatus::options())
                     ->query(function (Builder $query, array $data, $livewire) {
                         $status = $data['value'] ?? null;
@@ -241,11 +248,9 @@ class LeadResource extends Resource
                             return $query;
                         }
 
-                        $firm = $livewire->tableFilters['sub_firm']['value'] ?? null;
-
                         return $query->whereHas('firmStates', fn (Builder $query) => $query
-                            ->where('status', $status)
-                            ->when($firm, fn (Builder $query) => $query->where('firm', $firm)));
+                            ->where('firm', static::selectedFirm($livewire)->value)
+                            ->where('status', $status));
                     }),
                 SelectFilter::make('state')
                     ->options(fn () => Lead::query()->whereNotNull('state')->where('state', '!=', '')
@@ -263,7 +268,11 @@ class LeadResource extends Resource
                 TrashedFilter::make()->label('Deleted'),
             ])
             ->recordActions([
-                EditAction::make()->label('Open'),
+                EditAction::make()->label('Open')
+                    ->url(fn (Lead $record, $livewire) => static::getUrl('edit', [
+                        'record' => $record,
+                        'firm' => static::selectedFirm($livewire)->value,
+                    ])),
                 DeleteAction::make(),
                 RestoreAction::make(),
             ]);

@@ -109,12 +109,67 @@ class LeadsTest extends TestCase
         $smjAmritsar->firmState(SubFirm::Smj)->update(['status' => LeadStatus::Interested]);
 
         $this->actingAs($actor);
+        // The big sub-firm dropdown above the list decides which firm's
+        // status the status filter applies to.
         Livewire::test(ListLeads::class)
-            ->filterTable('sub_firm', SubFirm::Smj->value)
+            ->set('firm', SubFirm::Smj->value)
             ->filterTable('city', 'Ludhiana')
             ->filterTable('status', LeadStatus::Interested->value)
             ->assertCanSeeTableRecords([$smjInterested])
-            ->assertCanNotSeeTableRecords([$cilInterested, $smjAmritsar]);
+            ->assertCanNotSeeTableRecords([$cilInterested, $smjAmritsar])
+            // Same filters, other sub-firm: now the CIL India lead matches.
+            ->set('firm', SubFirm::CilIndia->value)
+            ->assertCanSeeTableRecords([$cilInterested])
+            ->assertCanNotSeeTableRecords([$smjInterested, $smjAmritsar]);
+    }
+
+    public function test_list_has_one_firm_dropdown_and_one_status_column_that_switch_live(): void
+    {
+        $actor = $this->staff(StaffRole::SuperAdmin);
+        $lead = Lead::create(['firm_name' => 'Demo Jewellers Ludhiana', 'phone' => '9000000001', 'city' => 'Ludhiana', 'state' => 'Punjab']);
+        $lead->firmState(SubFirm::Smj)->update(['status' => LeadStatus::Interested]);
+        $lead->firmState(SubFirm::CilIndia)->update([
+            'status' => LeadStatus::FollowUp,
+            'follow_up_at' => now()->addDays(2)->setTime(11, 0),
+        ]);
+        $lead->comments()->create(['firm' => SubFirm::Smj, 'user_id' => $actor->id, 'body' => 'SMJ: owner is interested.']);
+        $lead->comments()->create(['firm' => SubFirm::CilIndia, 'user_id' => $actor->id, 'body' => 'CIL India: call again later.']);
+
+        $this->actingAs($actor);
+        $page = Livewire::test(ListLeads::class)
+            // One dropdown at the top, one status column — no separate
+            // SMJ / CIL India columns any more.
+            ->assertSee('Showing leads for')
+            ->assertTableColumnExists('status')
+            ->assertTableColumnExists('follow_up')
+            ->assertTableColumnExists('latest_comment')
+            ->assertTableColumnDoesNotExist('smj_status')
+            ->assertTableColumnDoesNotExist('cil_india_status')
+            ->assertTableColumnDoesNotExist('next_follow_up');
+
+        // SMJ picked: the Ludhiana lead shows Interested with the SMJ comment.
+        $page->set('firm', SubFirm::Smj->value)
+            ->assertSee('Leads — SMJ')
+            ->assertSee('Interested')
+            ->assertSee('SMJ: owner is interested.')
+            ->assertDontSee('CIL India: call again later.');
+
+        // Dropdown switched to CIL India, same lead, live: Follow-up status,
+        // its follow-up time and the CIL India comment.
+        $page->set('firm', SubFirm::CilIndia->value)
+            ->assertSee('Leads — CIL India')
+            ->assertSee('Follow-up')
+            ->assertSee(now()->addDays(2)->setTime(11, 0)->format('d M Y, h:i A'))
+            ->assertSee('CIL India: call again later.')
+            ->assertDontSee('SMJ: owner is interested.');
+
+        // Opening the lead keeps the firm picked in the list.
+        $this->get('/admin/leads/'.$lead->id.'/edit?firm=smj')
+            ->assertOk()
+            ->assertSee('Status — SMJ');
+        Livewire::withQueryParams(['firm' => 'smj'])
+            ->test(EditLead::class, ['record' => $lead->id])
+            ->assertFormSet(['sub_firm' => 'smj', 'status' => LeadStatus::Interested->value]);
     }
 
     public function test_sub_firm_dropdown_switches_status_and_comments_live(): void

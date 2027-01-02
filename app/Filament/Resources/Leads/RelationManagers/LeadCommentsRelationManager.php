@@ -26,6 +26,12 @@ class LeadCommentsRelationManager extends RelationManager
 
     public string $firm = 'cil_india';
 
+    public function mount(): void
+    {
+        // Start on the sub-firm that was picked in the leads list.
+        $this->firm = SubFirm::tryFrom((string) request('firm'))?->value ?? SubFirm::CilIndia->value;
+    }
+
     #[On('lead-firm-changed')]
     public function firmChanged(string $firm): void
     {

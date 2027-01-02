@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Leads\Pages;
 
+use App\Enums\SubFirm;
 use App\Filament\Resources\Leads\LeadResource;
 use App\Models\Crm\Lead;
 use App\Support\Crm\LeadExporter;
@@ -14,18 +15,45 @@ use Filament\Forms\Components\Radio;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Url;
 use RuntimeException;
 
 class ListLeads extends ListRecords
 {
     protected static string $resource = LeadResource::class;
 
+    /**
+     * The one sub-firm whose status, follow-up and comments the list shows.
+     * Switching it updates the list live, without a page reload.
+     */
+    #[Url(as: 'firm')]
+    public string $firm = SubFirm::CilIndia->value;
+
+    public function updatedFirm(): void
+    {
+        $this->firm = SubFirm::tryFrom($this->firm)?->value ?? SubFirm::CilIndia->value;
+        // Keep the city/state/status filters; they now apply to this firm.
+        $this->resetPage();
+    }
+
+    public function selectedFirm(): SubFirm
+    {
+        return SubFirm::tryFrom($this->firm) ?? SubFirm::CilIndia;
+    }
+
+    public function getHeader(): ?View
+    {
+        return view('filament.leads.firm-selector');
+    }
+
     protected function getHeaderActions(): array
     {
         return [
             $this->importAction(),
             $this->exportAction(),
-            CreateAction::make()->label('Add lead'),
+            CreateAction::make()->label('Add lead')
+                ->url(fn () => LeadResource::getUrl('create', ['firm' => $this->selectedFirm()->value])),
         ];
     }
 

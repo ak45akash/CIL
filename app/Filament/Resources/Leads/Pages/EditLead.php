@@ -24,7 +24,9 @@ class EditLead extends EditRecord
     protected function mutateFormDataBeforeFill(array $data): array
     {
         $lead = $this->getRecord();
-        $data['sub_firm'] = SubFirm::CilIndia->value;
+        // Open on the sub-firm that was picked in the leads list.
+        $selectedFirm = SubFirm::tryFrom((string) request('firm')) ?? SubFirm::CilIndia;
+        $data['sub_firm'] = $selectedFirm->value;
 
         foreach (SubFirm::cases() as $firm) {
             $state = $lead->firmState($firm);
@@ -32,7 +34,7 @@ class EditLead extends EditRecord
             $data["stash_{$firm->value}_follow_up_at"] = $state->follow_up_at?->format('Y-m-d H:i:s');
         }
 
-        $selected = $lead->firmState(SubFirm::CilIndia);
+        $selected = $lead->firmState($selectedFirm);
         $data['status'] = $selected->status->value;
         $data['follow_up_at'] = $selected->follow_up_at?->format('Y-m-d H:i:s');
 
